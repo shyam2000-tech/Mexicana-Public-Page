@@ -1,0 +1,411 @@
+{
+  "entities": {
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Single designated administrator UID record. Created manually in Firebase Console; never writable via client SDK.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the designated MEXICANA administrator."
+        },
+        "isAdmin": {
+          "type": "boolean",
+          "description": "Must be true for the authorized administrator."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when administrator authorization was provisioned."
+        }
+      },
+      "required": ["uid", "isAdmin"]
+    },
+    "Post": {
+      "title": "Post",
+      "description": "Published or draft MEXICANA friendship memory post referencing Cloudinary media metadata, tagged members, and optional album.",
+      "type": "object",
+      "properties": {
+        "caption": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2200,
+          "description": "Editorial caption describing the memory."
+        },
+        "media": {
+          "type": "array",
+          "description": "Bounded array (1..10) of Cloudinary media metadata objects (no raw files stored in Firestore)."
+        },
+        "hasImages": {
+          "type": "boolean",
+          "description": "Derived flag true when media contains at least one image."
+        },
+        "hasVideos": {
+          "type": "boolean",
+          "description": "Derived flag true when media contains at least one video."
+        },
+        "mediaTypes": {
+          "type": "array",
+          "description": "Distinct resource types present in media (image and/or video)."
+        },
+        "photoCount": {
+          "type": "integer",
+          "description": "Derived count of image items in media (0..10)."
+        },
+        "videoCount": {
+          "type": "integer",
+          "description": "Derived count of video items in media (0..10)."
+        },
+        "taggedMemberIds": {
+          "type": "array",
+          "description": "Bounded list (0..20) of member document IDs tagged in this memory."
+        },
+        "albumId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Optional associated album document ID (or null)."
+        },
+        "location": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional memory location label (or null)."
+        },
+        "memoryDate": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore Timestamp of when the memory actually happened."
+        },
+        "memoryYear": {
+          "type": "integer",
+          "description": "UTC year derived from memoryDate for timeline filtering."
+        },
+        "publishedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore Timestamp when published, or null while in draft."
+        },
+        "isFeatured": {
+          "type": "boolean",
+          "description": "Whether this published post is highlighted on the homepage."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "published"],
+          "description": "Publication state controlling public visibility."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable Firestore server timestamp set on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp updated on every modification."
+        }
+      },
+      "required": [
+        "caption",
+        "media",
+        "hasImages",
+        "hasVideos",
+        "mediaTypes",
+        "photoCount",
+        "videoCount",
+        "taggedMemberIds",
+        "albumId",
+        "location",
+        "memoryDate",
+        "memoryYear",
+        "publishedAt",
+        "isFeatured",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Member": {
+      "title": "Member",
+      "description": "Public profile for a MEXICANA friendship group member (no Firebase Auth account).",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "description": "URL-safe unique member slug."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Member display name."
+        },
+        "nickname": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional gang nickname."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Short member bio."
+        },
+        "profileImage": {
+          "type": "object",
+          "description": "Optional Cloudinary image metadata for member portrait (or null)."
+        },
+        "birthday": {
+          "type": "string",
+          "maxLength": 5,
+          "pattern": "^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$",
+          "description": "Optional approved public birthday in MM-DD format (or null)."
+        },
+        "showBirthday": {
+          "type": "boolean",
+          "description": "Whether the approved birthday should be displayed publicly."
+        },
+        "socialLinks": {
+          "type": "array",
+          "description": "Optional bounded list (0..6) of approved public social links."
+        },
+        "displayOrder": {
+          "type": "integer",
+          "description": "Sort position in The Gang roster."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Only active members are readable on the public website."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable Firestore server timestamp set on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp updated on modification."
+        }
+      },
+      "required": [
+        "slug",
+        "name",
+        "nickname",
+        "description",
+        "profileImage",
+        "birthday",
+        "showBirthday",
+        "socialLinks",
+        "displayOrder",
+        "isActive",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Album": {
+      "title": "Album",
+      "description": "Curated adventure or celebration album whose photos and videos are derived from associated published posts.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+          "description": "URL-safe unique album slug."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Album title."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Trips",
+            "Birthdays",
+            "Weekend Outings",
+            "Football",
+            "Special Occasions",
+            "Random Memories"
+          ],
+          "description": "Editorial album category."
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Optional album description (or null)."
+        },
+        "coverImage": {
+          "type": "object",
+          "description": "Optional Cloudinary image metadata for album cover (or null)."
+        },
+        "coverIsShared": {
+          "type": "boolean",
+          "description": "Indicates if coverImage references an image also used inside a post."
+        },
+        "startDate": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional Firestore Timestamp of album start date (or null)."
+        },
+        "endDate": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional Firestore Timestamp of album end date (or null)."
+        },
+        "displayOrder": {
+          "type": "integer",
+          "description": "Sort position in Albums view."
+        },
+        "isFeatured": {
+          "type": "boolean",
+          "description": "Whether this published album appears in homepage Featured Albums."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "published"],
+          "description": "Publication state controlling public visibility."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Immutable Firestore server timestamp set on creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp updated on modification."
+        }
+      },
+      "required": [
+        "slug",
+        "title",
+        "category",
+        "description",
+        "coverImage",
+        "coverIsShared",
+        "startDate",
+        "endDate",
+        "displayOrder",
+        "isFeatured",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WebsiteSettings": {
+      "title": "WebsiteSettings",
+      "description": "Public website branding and editorial configuration stored exclusively at settings/website. Must never store secrets or credentials.",
+      "type": "object",
+      "properties": {
+        "gangName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Official gang name (MEXICANA)."
+        },
+        "tagline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Official tagline (More Than Friends.)."
+        },
+        "logo": {
+          "type": "object",
+          "description": "Optional Cloudinary image metadata for brand logo (or null)."
+        },
+        "heroMedia": {
+          "type": "object",
+          "description": "Optional Cloudinary image metadata for homepage hero banner (or null)."
+        },
+        "heroTitle": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Homepage hero heading."
+        },
+        "heroSubtitle": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Homepage hero supporting copy."
+        },
+        "aboutContent": {
+          "type": "object",
+          "description": "Public About Us editorial sections (intro, storyTitle, storyParagraphs, closingStatement, groupPhoto)."
+        },
+        "friendshipStatement": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Homepage editorial friendship statement quote."
+        },
+        "statementPhoto": {
+          "type": "object",
+          "description": "Optional Cloudinary image metadata for homepage statement section (or null)."
+        },
+        "gangSubtitle": {
+          "type": "string",
+          "maxLength": 180,
+          "description": "Supporting subtitle for The Gang roster section."
+        },
+        "footerNote": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Short editorial footer note."
+        },
+        "socialLinks": {
+          "type": "array",
+          "description": "Optional bounded list (0..8) of public gang social links."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Firestore server timestamp updated on modification."
+        }
+      },
+      "required": [
+        "gangName",
+        "tagline",
+        "logo",
+        "heroMedia",
+        "heroTitle",
+        "heroSubtitle",
+        "aboutContent",
+        "friendshipStatement",
+        "statementPhoto",
+        "gangSubtitle",
+        "footerNote",
+        "socialLinks",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Trusted single-administrator UID allowlist. Managed exclusively via Firebase Console."
+    },
+    "/posts/{postId}": {
+      "schema": { "$ref": "#/entities/Post" },
+      "description": "Memory posts (published posts publicly readable; draft posts admin-only)."
+    },
+    "/members/{memberId}": {
+      "schema": { "$ref": "#/entities/Member" },
+      "description": "Gang member public profiles (active members publicly readable; inactive admin-only)."
+    },
+    "/albums/{albumId}": {
+      "schema": { "$ref": "#/entities/Album" },
+      "description": "Curated memory albums (published albums publicly readable; drafts admin-only)."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/WebsiteSettings" },
+      "description": "Singleton public website configuration at settings/website only."
+    }
+  }
+}

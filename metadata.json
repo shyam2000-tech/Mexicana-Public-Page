@@ -1,0 +1,6 @@
+{
+  "name": "MEXICANA",
+  "description": "More Than Friends. The official friendship archive, photographs, videos, albums, and unforgettable memories of MEXICANA.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,459 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net for any undefined collection or path
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Global Hardened Primitives
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlug(slug) {
+      return slug is string && slug.size() >= 1 && slug.size() <= 100 && slug.matches('^[a-z0-9]+(?:-[a-z0-9]+)*$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Single-administrator check backed by non-client-writable /admins/{uid}.
+    // Verifies the caller is signed in, /admins/{request.auth.uid} exists,
+    // its uid field matches request.auth.uid, and its isAdmin boolean is true.
+    function adminDoc() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && adminDoc().data.uid == request.auth.uid
+        && adminDoc().data.isAdmin == true;
+    }
+
+    function isOptionalString(val, maxLen) {
+      return val == null || (val is string && val.size() <= maxLen);
+    }
+
+    function isOptionalHttpsUrl(val, maxLen) {
+      return val == null || (val is string && val.size() >= 1 && val.size() <= maxLen && val.matches('^https://.*$'));
+    }
+
+    function isOptionalTimestamp(val) {
+      return val == null || val is timestamp;
+    }
+
+    function isValidBirthdayString(val) {
+      return val is string
+        && val.size() == 5
+        && val.matches('^(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+
+    // -------------------------------------------------------------------------
+    // Media & Bounded Array Validators (Full-Element Validation)
+    // -------------------------------------------------------------------------
+    function isValidMediaObject(m) {
+      return m is map
+        && m.keys().hasAll([
+          'id', 'publicId', 'secureUrl', 'resourceType',
+          'format', 'width', 'height', 'displayOrder'
+        ])
+        && m.keys().hasOnly([
+          'id', 'publicId', 'assetId', 'secureUrl', 'resourceType',
+          'deliveryType', 'format', 'width', 'height', 'duration',
+          'bytes', 'thumbnailUrl', 'displayOrder', 'altText', 'focalPoint'
+        ])
+        && m.id is string && m.id.size() >= 1 && m.id.size() <= 128
+        && m.publicId is string && m.publicId.size() >= 1 && m.publicId.size() <= 300
+        && (!('assetId' in m) || isOptionalString(m.assetId, 128))
+        && m.secureUrl is string && m.secureUrl.size() >= 1 && m.secureUrl.size() <= 1000 && m.secureUrl.matches('^https://.*$')
+        && (m.resourceType == 'image' || m.resourceType == 'video')
+        && (!('deliveryType' in m) || m.deliveryType == 'upload' || m.deliveryType == 'authenticated')
+        && m.format is string && m.format.size() >= 1 && m.format.size() <= 20
+        && m.width is int && m.width >= 0 && m.width <= 20000
+        && m.height is int && m.height >= 0 && m.height <= 20000
+        && (!('duration' in m) || m.duration == null || (m.duration is number && m.duration >= 0 && m.duration <= 7200))
+        && (!('bytes' in m) || m.bytes == null || (m.bytes is int && m.bytes >= 0 && m.bytes <= 104857600))
+        && (!('thumbnailUrl' in m) || isOptionalHttpsUrl(m.thumbnailUrl, 1000))
+        && m.displayOrder is int && m.displayOrder >= 0 && m.displayOrder <= 100
+        && (!('altText' in m) || isOptionalString(m.altText, 300))
+        && (!('focalPoint' in m) || isOptionalString(m.focalPoint, 60));
+    }
+
+    function isOptionalMediaObject(val) {
+      return val == null || isValidMediaObject(val);
+    }
+
+    function isValidPostMediaAt(arr, idx, requirePublicDelivery) {
+      return arr.size() <= idx || (
+        isValidMediaObject(arr[idx])
+        && (!requirePublicDelivery || !('deliveryType' in arr[idx]) || arr[idx].deliveryType == 'upload')
+      );
+    }
+
+    // Validates every element in the bounded 1..10 post media array
+    function isValidPostMediaList(arr, requirePublicDelivery) {
+      return arr is list
+        && arr.size() >= 1
+        && arr.size() <= 10
+        && isValidPostMediaAt(arr, 0, requirePublicDelivery)
+        && isValidPostMediaAt(arr, 1, requirePublicDelivery)
+        && isValidPostMediaAt(arr, 2, requirePublicDelivery)
+        && isValidPostMediaAt(arr, 3, requirePublicDelivery)
+        && isValidPostMediaAt(arr, 4, requirePublicDelivery)
+        && isValidPostMediaAt(arr, 5, requirePublicDelivery)
+        && isValidPostMediaAt(arr, 6, requirePublicDelivery)
+        && isValidPostMediaAt(arr, 7, requirePublicDelivery)
+        && isValidPostMediaAt(arr, 8, requirePublicDelivery)
+        && isValidPostMediaAt(arr, 9, requirePublicDelivery);
+    }
+
+    function isValidIdAt(arr, idx) {
+      return arr.size() <= idx || isValidId(arr[idx]);
+    }
+
+    // Validates every element in the bounded 0..20 taggedMemberIds array
+    function isValidTaggedMemberIds(ids) {
+      return ids is list
+        && ids.size() <= 20
+        && isValidIdAt(ids, 0)  && isValidIdAt(ids, 1)
+        && isValidIdAt(ids, 2)  && isValidIdAt(ids, 3)
+        && isValidIdAt(ids, 4)  && isValidIdAt(ids, 5)
+        && isValidIdAt(ids, 6)  && isValidIdAt(ids, 7)
+        && isValidIdAt(ids, 8)  && isValidIdAt(ids, 9)
+        && isValidIdAt(ids, 10) && isValidIdAt(ids, 11)
+        && isValidIdAt(ids, 12) && isValidIdAt(ids, 13)
+        && isValidIdAt(ids, 14) && isValidIdAt(ids, 15)
+        && isValidIdAt(ids, 16) && isValidIdAt(ids, 17)
+        && isValidIdAt(ids, 18) && isValidIdAt(ids, 19);
+    }
+
+    function isValidSocialLink(link) {
+      return link is map
+        && link.keys().hasAll(['label', 'url'])
+        && link.keys().hasOnly(['label', 'url'])
+        && link.label is string && link.label.size() >= 1 && link.label.size() <= 40
+        && link.url is string && link.url.size() >= 1 && link.url.size() <= 500
+        && link.url.matches('^https?://.*$');
+    }
+
+    function isValidSocialLinkAt(links, idx) {
+      return links.size() <= idx || isValidSocialLink(links[idx]);
+    }
+
+    // Validates every element in bounded socialLinks arrays (up to 8 entries)
+    function isValidSocialLinks(links, maxCount) {
+      return links is list
+        && links.size() <= maxCount
+        && maxCount <= 8
+        && isValidSocialLinkAt(links, 0)
+        && isValidSocialLinkAt(links, 1)
+        && isValidSocialLinkAt(links, 2)
+        && isValidSocialLinkAt(links, 3)
+        && isValidSocialLinkAt(links, 4)
+        && isValidSocialLinkAt(links, 5)
+        && isValidSocialLinkAt(links, 6)
+        && isValidSocialLinkAt(links, 7);
+    }
+
+    function isValidParagraphAt(arr, idx) {
+      return arr.size() <= idx || (arr[idx] is string && arr[idx].size() <= 1000);
+    }
+
+    // Validates every element in bounded 0..10 storyParagraphs array
+    function isValidStoryParagraphs(paragraphs) {
+      return paragraphs is list
+        && paragraphs.size() <= 10
+        && isValidParagraphAt(paragraphs, 0)
+        && isValidParagraphAt(paragraphs, 1)
+        && isValidParagraphAt(paragraphs, 2)
+        && isValidParagraphAt(paragraphs, 3)
+        && isValidParagraphAt(paragraphs, 4)
+        && isValidParagraphAt(paragraphs, 5)
+        && isValidParagraphAt(paragraphs, 6)
+        && isValidParagraphAt(paragraphs, 7)
+        && isValidParagraphAt(paragraphs, 8)
+        && isValidParagraphAt(paragraphs, 9);
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (Anti-Update-Gap)
+    // -------------------------------------------------------------------------
+    function isValidPost(data) {
+      return data.keys().hasAll([
+          'caption', 'media', 'hasImages', 'hasVideos', 'mediaTypes',
+          'photoCount', 'videoCount', 'taggedMemberIds', 'albumId', 'location',
+          'memoryDate', 'memoryYear', 'publishedAt', 'isFeatured', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'caption', 'media', 'hasImages', 'hasVideos', 'mediaTypes',
+          'photoCount', 'videoCount', 'taggedMemberIds', 'albumId', 'location',
+          'memoryDate', 'memoryYear', 'publishedAt', 'isFeatured', 'status',
+          'createdAt', 'updatedAt'
+        ])
+        && data.caption is string && data.caption.size() >= 1 && data.caption.size() <= 2200
+        && isValidPostMediaList(data.media, data.status == 'published')
+        && data.photoCount is int && data.photoCount >= 0 && data.photoCount <= 10
+        && data.videoCount is int && data.videoCount >= 0 && data.videoCount <= 10
+        && (data.photoCount + data.videoCount) == data.media.size()
+        && data.hasImages is bool && data.hasImages == (data.photoCount > 0)
+        && data.hasVideos is bool && data.hasVideos == (data.videoCount > 0)
+        && data.mediaTypes is list && data.mediaTypes.size() >= 1 && data.mediaTypes.size() <= 2
+        && data.mediaTypes.hasOnly(['image', 'video'])
+        && isValidTaggedMemberIds(data.taggedMemberIds)
+        && (data.albumId == null || isValidId(data.albumId))
+        && isOptionalString(data.location, 120)
+        && data.memoryDate is timestamp
+        && data.memoryYear is int && data.memoryYear >= 1990 && data.memoryYear <= 2100
+        && isOptionalTimestamp(data.publishedAt)
+        && data.isFeatured is bool
+        && (data.status == 'draft' || data.status == 'published')
+        && (data.status == 'draft' || data.publishedAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMember(data) {
+      return data.keys().hasAll([
+          'slug', 'name', 'nickname', 'description', 'profileImage',
+          'birthday', 'showBirthday', 'socialLinks', 'displayOrder',
+          'isActive', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'slug', 'name', 'nickname', 'description', 'profileImage',
+          'birthday', 'showBirthday', 'socialLinks', 'displayOrder',
+          'isActive', 'createdAt', 'updatedAt'
+        ])
+        && isValidSlug(data.slug)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.nickname is string && data.nickname.size() <= 80
+        && data.description is string && data.description.size() <= 600
+        && isOptionalMediaObject(data.profileImage)
+        && (data.birthday == null || isValidBirthdayString(data.birthday))
+        && data.showBirthday is bool
+        // Privacy enforcement: public member document must NEVER store a birthday when showBirthday is false
+        && (data.showBirthday == true || data.birthday == null)
+        && isValidSocialLinks(data.socialLinks, 6)
+        && data.displayOrder is int && data.displayOrder >= 0 && data.displayOrder <= 500
+        && data.isActive is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMemberPrivateDetails(data) {
+      return data.keys().hasAll(['birthday', 'updatedAt'])
+        && data.keys().hasOnly(['birthday', 'updatedAt'])
+        && (data.birthday == null || isValidBirthdayString(data.birthday))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAlbum(data) {
+      return data.keys().hasAll([
+          'slug', 'title', 'category', 'description', 'coverImage',
+          'coverIsShared', 'startDate', 'endDate', 'displayOrder',
+          'isFeatured', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'slug', 'title', 'category', 'description', 'coverImage',
+          'coverIsShared', 'startDate', 'endDate', 'displayOrder',
+          'isFeatured', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidSlug(data.slug)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.category is string
+        && data.category in ['Trips', 'Birthdays', 'Weekend Outings', 'Football', 'Special Occasions', 'Random Memories']
+        && isOptionalString(data.description, 600)
+        && isOptionalMediaObject(data.coverImage)
+        && data.coverIsShared is bool
+        && isOptionalTimestamp(data.startDate)
+        && isOptionalTimestamp(data.endDate)
+        && data.displayOrder is int && data.displayOrder >= 0 && data.displayOrder <= 500
+        && data.isFeatured is bool
+        && (data.status == 'draft' || data.status == 'published')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAboutContent(about) {
+      return about is map
+        && about.keys().hasAll([
+          'intro', 'storyTitle', 'storyParagraphs', 'closingStatement', 'groupPhoto'
+        ])
+        && about.keys().hasOnly([
+          'intro', 'storyTitle', 'storyParagraphs', 'closingStatement', 'groupPhoto'
+        ])
+        && about.intro is string && about.intro.size() <= 600
+        && about.storyTitle is string && about.storyTitle.size() <= 120
+        && isValidStoryParagraphs(about.storyParagraphs)
+        && about.closingStatement is string && about.closingStatement.size() <= 300
+        && isOptionalMediaObject(about.groupPhoto);
+    }
+
+    function isValidWebsiteSettings(data) {
+      return data.keys().hasAll([
+          'gangName', 'tagline', 'logo', 'heroMedia', 'heroTitle',
+          'heroSubtitle', 'aboutContent', 'friendshipStatement',
+          'statementPhoto', 'gangSubtitle', 'footerNote', 'socialLinks', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'gangName', 'tagline', 'logo', 'heroMedia', 'heroTitle',
+          'heroSubtitle', 'aboutContent', 'friendshipStatement',
+          'statementPhoto', 'gangSubtitle', 'footerNote', 'socialLinks', 'updatedAt'
+        ])
+        && data.gangName is string && data.gangName.size() >= 1 && data.gangName.size() <= 80
+        && data.tagline is string && data.tagline.size() >= 1 && data.tagline.size() <= 160
+        && isOptionalMediaObject(data.logo)
+        && isOptionalMediaObject(data.heroMedia)
+        && data.heroTitle is string && data.heroTitle.size() <= 120
+        && data.heroSubtitle is string && data.heroSubtitle.size() <= 240
+        && isValidAboutContent(data.aboutContent)
+        && data.friendshipStatement is string && data.friendshipStatement.size() <= 240
+        && isOptionalMediaObject(data.statementPhoto)
+        && data.gangSubtitle is string && data.gangSubtitle.size() <= 180
+        && data.footerNote is string && data.footerNote.size() <= 240
+        && isValidSocialLinks(data.socialLinks, 8)
+        && data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: admins (Trusted UID allowlist — never client-writable)
+    // -------------------------------------------------------------------------
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isSignedIn() && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: posts
+    // -------------------------------------------------------------------------
+    match /posts/{postId} {
+      allow get: if isValidId(postId) && ((resource != null && existing().status == 'published') || isAdmin());
+      allow list: if existing().status == 'published' || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(postId)
+        && isValidPost(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().albumId == null || exists(/databases/$(database)/documents/albums/$(incoming().albumId)));
+
+      allow update: if isAdmin()
+        && isValidId(postId)
+        && isValidPost(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'caption', 'media', 'hasImages', 'hasVideos', 'mediaTypes',
+          'photoCount', 'videoCount', 'taggedMemberIds', 'albumId', 'location',
+          'memoryDate', 'memoryYear', 'publishedAt', 'isFeatured', 'status', 'updatedAt'
+        ])
+        && (incoming().albumId == null || incoming().albumId == existing().albumId || exists(/databases/$(database)/documents/albums/$(incoming().albumId)));
+
+      allow delete: if isAdmin() && isValidId(postId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: members (Public profiles only — private birthdays isolated)
+    // -------------------------------------------------------------------------
+    match /members/{memberId} {
+      allow get: if isValidId(memberId) && ((resource != null && existing().isActive == true) || isAdmin());
+      allow list: if existing().isActive == true || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(memberId)
+        && isValidMember(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(memberId)
+        && isValidMember(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug', 'name', 'nickname', 'description', 'profileImage',
+          'birthday', 'showBirthday', 'socialLinks', 'displayOrder',
+          'isActive', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(memberId);
+
+      // Admin-only private details subcollection (e.g. hidden birthday storage)
+      match /private/{privateDocId} {
+        allow get, list: if isAdmin() && isValidId(memberId) && isValidId(privateDocId);
+        allow create, update: if isAdmin()
+          && isValidId(memberId)
+          && privateDocId == 'details'
+          && isValidMemberPrivateDetails(incoming())
+          && incoming().updatedAt == request.time;
+        allow delete: if isAdmin() && isValidId(memberId) && isValidId(privateDocId);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: albums
+    // -------------------------------------------------------------------------
+    match /albums/{albumId} {
+      allow get: if isValidId(albumId) && ((resource != null && existing().status == 'published') || isAdmin());
+      allow list: if existing().status == 'published' || isAdmin();
+
+      allow create: if isAdmin()
+        && isValidId(albumId)
+        && isValidAlbum(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && isValidId(albumId)
+        && isValidAlbum(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug', 'title', 'category', 'description', 'coverImage',
+          'coverIsShared', 'startDate', 'endDate', 'displayOrder',
+          'isFeatured', 'status', 'updatedAt'
+        ]);
+
+      allow delete: if isAdmin() && isValidId(albumId);
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: settings (Only settings/website is publicly readable)
+    // -------------------------------------------------------------------------
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'website' || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isAdmin()
+        && settingId == 'website'
+        && isValidWebsiteSettings(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if isAdmin()
+        && settingId == 'website'
+        && isValidWebsiteSettings(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'gangName', 'tagline', 'logo', 'heroMedia', 'heroTitle',
+          'heroSubtitle', 'aboutContent', 'friendshipStatement',
+          'statementPhoto', 'gangSubtitle', 'footerNote', 'socialLinks', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+  }
+}
