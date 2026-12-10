@@ -27,7 +27,7 @@ export interface MediaItem {
   altText: string;
   /** Canonical display order within a post or media collection */
   order: number;
-  /** Alias preserved for Firestore document compatibility */
+  /** Alias preserved for database document compatibility */
   displayOrder?: number;
   uploadedAt?: string;
   /** Optional CSS object-position framing hint for editorial photography */
@@ -48,7 +48,7 @@ export interface Post {
   taggedMemberIds: string[];
   albumId: string | null;
   location: string | null;
-  memoryDate: string; // ISO date string converted from Firestore Timestamp
+  memoryDate: string; // ISO date string
   memoryYear: number;
   isFeatured: boolean;
   status: PublicationStatus;
@@ -65,15 +65,15 @@ export interface SocialLink {
 export interface Member {
   id: string;
   slug: string;
-  /** Mapped from Firestore `name` field */
+  /** Member's full name */
   fullName: string;
   nickname: string;
-  /** Mapped from Firestore `description` field */
+  /** Member's short biography */
   shortBio: string;
   birthday: string | null; // MM-DD format when approved for public display
   showBirthday?: boolean;
   socialLinks?: SocialLink[];
-  /** Mapped from Firestore `profileImage` field */
+  /** Member's profile image */
   avatar: MediaItem | null;
   /** Editorial fallback index & tone when a member portrait has not been uploaded yet */
   placeholderNumber: string;
@@ -100,7 +100,7 @@ export interface Album {
   title: string;
   category: AlbumCategory;
   description: string | null;
-  /** Mapped from Firestore `coverImage` field */
+  /** Album cover media */
   coverMedia: MediaItem | null;
   coverIsShared: boolean;
   /** Computed dynamically from associated published posts */

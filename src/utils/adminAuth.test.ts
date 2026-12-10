@@ -70,15 +70,13 @@ test('sanitizeAdminRedirectPath allows only approved internal admin routes and b
 });
 
 test('mapAdminAuthError hides internal codes, prevents user enumeration, and returns safe messages', () => {
-  assert.equal(mapAdminAuthError({ code: 'auth/wrong-password' }), 'Invalid email or password.');
-  assert.equal(mapAdminAuthError({ code: 'auth/user-not-found' }), 'Invalid email or password.');
-  assert.equal(mapAdminAuthError({ code: 'auth/invalid-credential' }), 'Invalid email or password.');
+  assert.equal(mapAdminAuthError({ code: 'invalid_credentials' }), 'Invalid email or password.');
   assert.equal(
-    mapAdminAuthError({ code: 'auth/too-many-requests' }),
+    mapAdminAuthError({ code: 'rate_limited' }),
     'Too many attempts. Please try again later.'
   );
   assert.equal(
-    mapAdminAuthError({ code: 'auth/network-request-failed' }),
+    mapAdminAuthError({ code: 'network_error' }),
     'Unable to connect. Please try again.'
   );
   assert.equal(mapAdminAuthError({ code: 'admin_access_denied' }), 'Administrator access denied.');
@@ -91,9 +89,9 @@ test('mapAdminAuthError hides internal codes, prevents user enumeration, and ret
     'Administrator authorization is not configured on the server.'
   );
   assert.equal(
-    mapAdminAuthError(new Error('Firebase: Error (auth/internal-xyz-debug)')),
+    mapAdminAuthError(new Error('Internal error')),
     'Unable to sign in right now. Please try again.'
   );
-  assert.equal(isSessionInvalidationCode('auth/id-token-revoked'), true);
-  assert.equal(isSessionInvalidationCode('auth/wrong-password'), false);
+  assert.equal(isSessionInvalidationCode('session_expired'), true);
+  assert.equal(isSessionInvalidationCode('invalid_credentials'), false);
 });

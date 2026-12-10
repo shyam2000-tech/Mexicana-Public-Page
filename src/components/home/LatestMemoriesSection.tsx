@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { classifyDataError } from '../../lib/firestoreErrors';
+import { classifyDataError } from '../../lib/dataErrors';
 import { fetchLatestPosts } from '../../services/postsService';
 import type { AppDataError, Post } from '../../types';
 import { PostCard } from '../cards/PostCard';

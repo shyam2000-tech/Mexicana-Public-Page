@@ -6,7 +6,7 @@ import { PageContainer } from '../components/ui/PageContainer';
 import { PageHeader } from '../components/ui/PageHeader';
 import { MemberCardSkeleton } from '../components/ui/Skeletons';
 import { useSiteSettings } from '../context/SiteSettingsContext';
-import { classifyDataError } from '../lib/firestoreErrors';
+import { classifyDataError } from '../lib/dataErrors';
 import { fetchActiveMembers } from '../services/membersService';
 import type { AppDataError, Member } from '../types';
 import { usePageSeo } from '../utils/seo';

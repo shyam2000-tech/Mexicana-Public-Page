@@ -36,11 +36,10 @@ test('isAllowedApiOrigin allows same-origin and configured APP_URL, rejects cros
   );
 });
 
-test('buildCspHeader allows Firebase & Cloudinary while blocking unsafe-eval in production', () => {
+test('buildCspHeader allows Cloudinary while blocking unsafe-eval in production', () => {
   const prodCsp = buildCspHeader(true);
   assert.ok(prodCsp.includes('https://res.cloudinary.com'));
   assert.ok(prodCsp.includes('https://api.cloudinary.com'));
-  assert.ok(prodCsp.includes('https://*.googleapis.com'));
   assert.ok(prodCsp.includes("object-src 'none'"));
   assert.equal(prodCsp.includes("'unsafe-eval'"), false);
 });

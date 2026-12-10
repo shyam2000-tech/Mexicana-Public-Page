@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { useSiteSettings } from '../../context/SiteSettingsContext';
-import { classifyDataError } from '../../lib/firestoreErrors';
+import { classifyDataError } from '../../lib/dataErrors';
 import { fetchActiveMembers } from '../../services/membersService';
 import type { AppDataError, Member } from '../../types';
 import { MemberCard } from '../cards/MemberCard';

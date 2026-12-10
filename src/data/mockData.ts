@@ -2,8 +2,8 @@ import type { Album, Member, Post, SiteSettings } from '../types';
 
 /**
  * Centralized local editorial photography assets (landscape, portrait, square).
- * Structured identically to future Cloudinary MediaItem metadata so Step 5
- * swaps cleanly to Firestore + Cloudinary without rewriting page components.
+ * Structured identically to Cloudinary MediaItem metadata so the database layer
+ * swaps cleanly without rewriting page components.
  */
 const ASSETS = {
   sunsetWalk: '/src/assets/images/mexicana_sunset_walk_1796809670233.jpg',

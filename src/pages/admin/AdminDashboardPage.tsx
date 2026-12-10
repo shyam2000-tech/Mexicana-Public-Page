@@ -40,7 +40,7 @@ export default function AdminDashboardPage() {
       setSummary(data);
     } catch (err) {
       setError(
-        err instanceof Error ? err.message : 'Unable to load dashboard counts from Firestore.'
+        err instanceof Error ? err.message : 'Unable to load dashboard counts.'
       );
     } finally {
       setLoading(false);

@@ -9,7 +9,7 @@ import { PageContainer } from '../components/ui/PageContainer';
 import { PageHeader } from '../components/ui/PageHeader';
 import { PostCardSkeleton } from '../components/ui/Skeletons';
 import { useSiteSettings } from '../context/SiteSettingsContext';
-import { classifyDataError } from '../lib/firestoreErrors';
+import { classifyDataError } from '../lib/dataErrors';
 import { fetchPublishedAlbums } from '../services/albumsService';
 import { fetchActiveMembers } from '../services/membersService';
 import {

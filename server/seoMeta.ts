@@ -8,11 +8,6 @@ export interface SeoMetaPayload {
   siteName: string;
 }
 
-export interface PublicFirestoreDocument {
-  id: string;
-  fields: Record<string, unknown>;
-}
-
 /**
  * Escapes untrusted strings for safe inclusion inside HTML attributes and title tags.
  */
@@ -67,29 +62,16 @@ export function isAllowedApiOrigin(
 }
 
 /**
- * Builds a Content-Security-Policy tailored for MEXICANA's exact dependencies:
- * Firebase Auth/Firestore, Cloudinary media delivery/upload, and Google Fonts.
- * Preserves iframe compatibility for Google AI Studio previews.
+ * Builds a Content-Security-Policy tailored for MEXICANA's dependencies:
+ * Cloudinary media delivery/upload and Google Fonts.
  */
 export function buildCspHeader(isProduction: boolean): string {
   const scriptSrc = isProduction
-    ? ["'self'", 'https://apis.google.com', 'https://www.gstatic.com']
-    : [
-        "'self'",
-        "'unsafe-inline'",
-        "'unsafe-eval'",
-        'https://apis.google.com',
-        'https://www.gstatic.com',
-      ];
+    ? ["'self'"]
+    : ["'self'", "'unsafe-inline'", "'unsafe-eval'"];
 
   const connectSrc = [
     "'self'",
-    'https://*.googleapis.com',
-    'https://*.firebaseio.com',
-    'wss://*.firebaseio.com',
-    'https://*.firebaseapp.com',
-    'https://identitytoolkit.googleapis.com',
-    'https://securetoken.googleapis.com',
     'https://api.cloudinary.com',
     'https://res.cloudinary.com',
     ...(isProduction ? [] : ['ws://localhost:*', 'wss://localhost:*']),
@@ -100,7 +82,7 @@ export function buildCspHeader(isProduction: boolean): string {
     `script-src ${scriptSrc.join(' ')}`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
-    "img-src 'self' https://res.cloudinary.com https://*.googleusercontent.com data: blob:",
+    "img-src 'self' https://res.cloudinary.com data: blob:",
     "media-src 'self' https://res.cloudinary.com blob:",
     `connect-src ${connectSrc.join(' ')}`,
     "object-src 'none'",
@@ -172,49 +154,7 @@ export function buildSitemapXml(origin: string, entries: SitemapEntry[]): string
 }
 
 /**
- * Decodes a Firestore REST API typed value into a plain JS value.
- */
-export function decodeFirestoreValue(value: unknown): unknown {
-  if (!value || typeof value !== 'object') return null;
-  const v = value as Record<string, unknown>;
-  if ('stringValue' in v) return String(v.stringValue ?? '');
-  if ('booleanValue' in v) return Boolean(v.booleanValue);
-  if ('integerValue' in v) return Number(v.integerValue);
-  if ('doubleValue' in v) return Number(v.doubleValue);
-  if ('timestampValue' in v) return String(v.timestampValue ?? '');
-  if ('nullValue' in v) return null;
-  if ('arrayValue' in v) {
-    const arr = (v.arrayValue as { values?: unknown[] })?.values;
-    return Array.isArray(arr) ? arr.map(decodeFirestoreValue) : [];
-  }
-  if ('mapValue' in v) {
-    const fields = (v.mapValue as { fields?: Record<string, unknown> })?.fields ?? {};
-    const out: Record<string, unknown> = {};
-    for (const [k, child] of Object.entries(fields)) {
-      out[k] = decodeFirestoreValue(child);
-    }
-    return out;
-  }
-  return null;
-}
-
-export function decodeFirestoreDocument(raw: unknown): PublicFirestoreDocument | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const doc = raw as { name?: unknown; fields?: Record<string, unknown> };
-  if (typeof doc.name !== 'string') return null;
-  const segments = doc.name.split('/');
-  const id = segments[segments.length - 1] || '';
-  const decoded: Record<string, unknown> = {};
-  if (doc.fields && typeof doc.fields === 'object') {
-    for (const [key, val] of Object.entries(doc.fields)) {
-      decoded[key] = decodeFirestoreValue(val);
-    }
-  }
-  return { id, fields: decoded };
-}
-
-/**
- * Extracts a safe PUBLIC preview image URL from a Firestore media object.
+ * Extracts a safe PUBLIC preview image URL from a media object.
  * Strictly blocks any confidential `authenticated` deliveryType media.
  */
 export function extractSafePublicPreviewImage(media: unknown): string | null {
@@ -272,7 +212,7 @@ export async function resolveRouteSeoMeta(
   const cleanPath = pathname.split('?')[0] || '/';
   const canonicalUrl = `${cleanOrigin}${cleanPath === '/' ? '/' : cleanPath}`;
 
-  // Admin routes: strictly noindex, static title, zero Firestore lookup
+  // Admin routes: strictly noindex, static title, zero database lookup
   if (cleanPath === '/admin' || cleanPath.startsWith('/admin/')) {
     return {
       title: 'Administrator — MEXICANA',
