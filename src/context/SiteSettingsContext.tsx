@@ -6,8 +6,8 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { classifyDataError } from '../lib/firestoreErrors';
-import { DEFAULT_SITE_SETTINGS } from '../services/firestoreConverters';
+import { classifyDataError } from '../lib/dataErrors';
+import { DEFAULT_SITE_SETTINGS } from '../services/dataDefaults';
 import { fetchWebsiteSettings } from '../services/settingsService';
 import type { AppDataError, SiteSettings } from '../types';
 

@@ -77,7 +77,7 @@ export function sanitizeAdminRedirectPath(path: string | null | undefined): stri
 }
 
 /**
- * Extracts a Firebase or server error code safely without leaking internals.
+ * Extracts a server or auth error code safely without leaking internals.
  */
 function extractErrorCode(error: unknown): string {
   if (!error || typeof error !== 'object') return '';
@@ -86,42 +86,29 @@ function extractErrorCode(error: unknown): string {
 }
 
 /**
- * Maps Firebase Authentication errors and backend verification errors into clean,
- * non-enumerating, user-safe messages. Never reveals whether an email exists,
- * never exposes raw Firebase error codes or stack traces.
+ * Maps authentication and backend verification errors into clean,
+ * non-enumerating, user-safe messages.
  */
 export function mapAdminAuthError(error: unknown): string {
   const code = extractErrorCode(error);
 
   switch (code) {
-    case 'auth/invalid-credential':
-    case 'auth/wrong-password':
-    case 'auth/user-not-found':
-    case 'auth/invalid-email':
-    case 'auth/invalid-login-credentials':
+    case 'invalid_credentials':
       return 'Invalid email or password.';
-    case 'auth/too-many-requests':
     case 'rate_limited':
       return 'Too many attempts. Please try again later.';
-    case 'auth/network-request-failed':
     case 'network_error':
       return 'Unable to connect. Please try again.';
-    case 'auth/user-disabled':
     case 'admin_access_denied':
       return 'Administrator access denied.';
-    case 'auth/id-token-expired':
-    case 'auth/id-token-revoked':
-    case 'auth/user-token-expired':
     case 'session_expired':
     case 'invalid_token':
     case 'auth_required':
       return 'Your session has expired. Please sign in again.';
-    case 'auth/operation-not-allowed':
-      return 'Email and password sign-in is not enabled in Firebase Authentication.';
     case 'admin_not_configured':
       return 'Administrator authorization is not configured on the server.';
-    case 'firebase_not_configured':
-      return 'Firebase authentication is not configured.';
+    case 'auth_not_configured':
+      return 'Administrator sign-in is temporarily unavailable during the MongoDB migration.';
     default:
       return 'Unable to sign in right now. Please try again.';
   }
@@ -129,13 +116,5 @@ export function mapAdminAuthError(error: unknown): string {
 
 export function isSessionInvalidationCode(code: string): boolean {
   const normalized = code.trim().toLowerCase();
-  return (
-    normalized === 'auth/id-token-expired' ||
-    normalized === 'auth/id-token-revoked' ||
-    normalized === 'auth/user-token-expired' ||
-    normalized === 'auth/user-disabled' ||
-    normalized === 'auth/user-not-found' ||
-    normalized === 'session_expired' ||
-    normalized === 'invalid_token'
-  );
+  return normalized === 'session_expired' || normalized === 'invalid_token';
 }

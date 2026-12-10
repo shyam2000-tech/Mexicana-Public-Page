@@ -1,4 +1,3 @@
-import { auth } from '../lib/firebase';
 import type {
   CloudinaryFolderCategory,
   MediaDeliveryType,
@@ -98,12 +97,8 @@ export interface SignedUploadResponse {
   uploadPreset?: string;
 }
 
-async function getAdminIdToken(forceRefresh = false): Promise<string> {
-  const user = auth?.currentUser;
-  if (!user) {
-    throw new Error('Your session has expired. Please sign in again.');
-  }
-  return user.getIdToken(forceRefresh);
+async function getAdminIdToken(_forceRefresh = false): Promise<string> {
+  throw new Error('Administrator authentication is temporarily unavailable during the MongoDB migration.');
 }
 
 async function fetchAuthorizedMediaApi(
@@ -130,8 +125,8 @@ async function fetchAuthorizedMediaApi(
 }
 
 /**
- * Step 3–7 of signed upload workflow: requests a short-lived Cloudinary upload signature
- * from the backend after verifying the admin's Firebase ID token.
+ * Requests a short-lived Cloudinary upload signature from the backend after verifying
+ * the administrator session.
  */
 export async function requestUploadSignature(params: {
   folderCategory: CloudinaryFolderCategory;
@@ -362,7 +357,7 @@ export async function getSignedDraftMediaPreview(params: {
 }
 
 /**
- * Verifies an uploaded asset directly with Cloudinary via the server before saving to Firestore.
+ * Verifies an uploaded asset directly with Cloudinary via the server before saving.
  */
 export async function verifyUploadedMedia(params: {
   publicId: string;
@@ -385,7 +380,7 @@ export async function verifyUploadedMedia(params: {
 
 /**
  * Requests safe server-side deletion of a MEXICANA Cloudinary asset.
- * Server refuses deletion if the asset is still referenced in Firestore or outside mexicana/.
+ * Server refuses deletion if the asset is still referenced in the database or outside mexicana/.
  */
 export async function deleteCloudinaryMedia(params: {
   publicId: string;
@@ -410,11 +405,11 @@ export async function deleteCloudinaryMedia(params: {
 }
 
 /**
- * Safe media replacement workflow (Section 15):
+ * Safe media replacement workflow:
  * 1. Upload & verify new asset first.
- * 2. Persist updated Firestore reference via caller-supplied commit callback.
- * 3. Only after Firestore succeeds, attempt deletion of the old unused asset.
- * 4. If Firestore commit fails, attempt cleanup of the newly uploaded orphan asset.
+ * 2. Persist updated database reference via caller-supplied commit callback.
+ * 3. Only after database save succeeds, attempt deletion of the old unused asset.
+ * 4. If database commit fails, attempt cleanup of the newly uploaded orphan asset.
  */
 export async function replaceCloudinaryMedia(options: {
   file: File;
@@ -434,7 +429,7 @@ export async function replaceCloudinaryMedia(options: {
   try {
     await options.commitReference(nextMedia);
   } catch (commitError) {
-    // Cleanup newly uploaded orphan if Firestore update failed
+    // Cleanup newly uploaded orphan if database update failed
     try {
       await deleteCloudinaryMedia({
         publicId: nextMedia.publicId,

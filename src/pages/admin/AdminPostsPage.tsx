@@ -165,7 +165,7 @@ export default function AdminPostsPage() {
       if (result.failedCleanups.length > 0) {
         setFailedCleanups((prev) => [...prev, ...result.failedCleanups]);
         showToast(
-          `Post deleted from Firestore, but ${result.failedCleanups.length} Cloudinary asset(s) need cleanup retry.`,
+          `Post deleted, but ${result.failedCleanups.length} Cloudinary asset(s) need cleanup retry.`,
           'error',
           4800
         );

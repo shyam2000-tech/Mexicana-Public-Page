@@ -11,7 +11,7 @@ import { PageContainer } from '../components/ui/PageContainer';
 import { SectionHeading } from '../components/ui/SectionHeading';
 import { MediaSkeleton } from '../components/ui/Skeletons';
 import { useSiteSettings } from '../context/SiteSettingsContext';
-import { classifyDataError } from '../lib/firestoreErrors';
+import { classifyDataError } from '../lib/dataErrors';
 import { fetchAlbumByIdOrSlug } from '../services/albumsService';
 import { fetchMembersByIds } from '../services/membersService';
 import { fetchPostById, fetchRelatedPosts } from '../services/postsService';

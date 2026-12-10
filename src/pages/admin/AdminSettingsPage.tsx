@@ -28,7 +28,7 @@ import { Button } from '../../components/ui/Button';
 import { useAdminAuth } from '../../context/AuthContext';
 import { useSiteSettings } from '../../context/SiteSettingsContext';
 import { useToast } from '../../context/ToastContext';
-import { formatAdminFirestoreError } from '../../lib/firestoreErrors';
+import { formatAdminDataError } from '../../lib/dataErrors';
 import { syncPublicWebsiteCache } from '../../services/adminSync';
 import { deleteCloudinaryMedia } from '../../services/mediaService';
 import {
@@ -254,7 +254,7 @@ export default function AdminSettingsPage() {
         socialLinks: linksResult.links,
       });
 
-      // Clean up replaced branding images only after Firestore save succeeds
+      // Clean up replaced branding images only after database save succeeds
       const keptPublicIds = new Set(
         [logo, heroPhoto, groupPhoto, statementPhoto]
           .map((item) => item?.publicId)
@@ -291,7 +291,7 @@ export default function AdminSettingsPage() {
       await refreshGlobalSettings();
       showToast('Website settings saved and synced to the public site.', 'success');
     } catch (err) {
-      const friendlyMessage = await formatAdminFirestoreError(
+      const friendlyMessage = await formatAdminDataError(
         err,
         'Failed to save settings. Your edits are preserved so you can retry.'
       );
@@ -822,7 +822,7 @@ export default function AdminSettingsPage() {
                 </span>
               </p>
               <p className="mt-0.5 text-[11px] text-[#737373]">
-                Single-administrator access is enforced by Firebase Authentication and Firestore security rules.
+                Single-administrator access is enforced by server-side authentication.
               </p>
             </div>
           </div>

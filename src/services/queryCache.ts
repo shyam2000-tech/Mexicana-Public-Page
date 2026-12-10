@@ -10,7 +10,7 @@ const inflightRequests = new Map<string, Promise<unknown>>();
 
 /**
  * Lightweight in-memory TTL cache with in-flight request deduplication.
- * Prevents redundant Firestore reads when navigating rapidly between pages.
+ * Prevents redundant database reads when navigating rapidly between pages.
  */
 export async function getOrFetch<T>(
   key: string,

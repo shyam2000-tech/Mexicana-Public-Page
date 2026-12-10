@@ -4,13 +4,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { v2 as cloudinary } from 'cloudinary';
-import { getApp, getApps, initializeApp } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
 import {
-  containsPublicIdReference,
   createRateLimiter,
   getMediaLimitsFromEnv,
-  isAuthorizedAdminUid,
   isMexicanaPublicId,
   validateSignUploadRequest,
 } from './server/mediaSecurity.ts';
@@ -18,7 +14,6 @@ import {
   buildCspHeader,
   buildRobotsTxt,
   buildSitemapXml,
-  decodeFirestoreDocument,
   injectSeoMetaIntoHtml,
   isAllowedApiOrigin,
   resolveRouteSeoMeta,
@@ -28,108 +23,6 @@ import {
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
-interface ProvisionedFirebaseConfig {
-  apiKey?: string;
-  projectId?: string;
-  firestoreDatabaseId?: string;
-}
-
-function loadProvisionedFirebaseConfig(): ProvisionedFirebaseConfig {
-  try {
-    const configPath = path.resolve(__dirname, 'firebase-applet-config.json');
-    if (fs.existsSync(configPath)) {
-      return JSON.parse(fs.readFileSync(configPath, 'utf8')) as ProvisionedFirebaseConfig;
-    }
-  } catch {
-    // Fallback to environment variables
-  }
-  return {};
-}
-
-const provisionedConfig = loadProvisionedFirebaseConfig();
-const envFirebaseProjectId =
-  process.env.FIREBASE_PROJECT_ID?.trim() ||
-  process.env.VITE_FIREBASE_PROJECT_ID?.trim() ||
-  '';
-const isCustomProjectOverride =
-  Boolean(envFirebaseProjectId) &&
-  Boolean(provisionedConfig.projectId) &&
-  envFirebaseProjectId !== provisionedConfig.projectId;
-
-const firebaseProjectId = envFirebaseProjectId || provisionedConfig.projectId || '';
-const firebaseWebApiKey =
-  process.env.VITE_FIREBASE_API_KEY?.trim() ||
-  (isCustomProjectOverride ? '' : provisionedConfig.apiKey?.trim() || '');
-const firestoreDatabaseId =
-  process.env.FIREBASE_DATABASE_ID?.trim() ||
-  process.env.VITE_FIREBASE_DATABASE_ID?.trim() ||
-  (isCustomProjectOverride ? '(default)' : provisionedConfig.firestoreDatabaseId) ||
-  '(default)';
-
-// Short-lived in-memory cache for live account status verification (revoked/disabled check)
-const activeAdminLookupCache = new Map<string, { valid: boolean; expiresAt: number }>();
-
-async function verifyAdminAccountActive(
-  idToken: string,
-  uid: string,
-  iat: number
-): Promise<boolean> {
-  if (!firebaseWebApiKey) {
-    // Web API key unavailable on server; fall back to verified ID token signature/exp check
-    return true;
-  }
-  const cacheKey = `${uid}:${iat}`;
-  const now = Date.now();
-  const cached = activeAdminLookupCache.get(cacheKey);
-  if (cached && cached.expiresAt > now) {
-    return cached.valid;
-  }
-
-  try {
-    const response = await fetch(
-      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(
-        firebaseWebApiKey
-      )}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken }),
-      }
-    );
-    if (!response.ok) {
-      activeAdminLookupCache.set(cacheKey, { valid: false, expiresAt: now + 10_000 });
-      return false;
-    }
-    const payload = (await response.json()) as {
-      users?: Array<{ localId?: string; disabled?: boolean; validSince?: string }>;
-    };
-    const userRecord = payload.users?.[0];
-    if (!userRecord || userRecord.localId !== uid || userRecord.disabled === true) {
-      activeAdminLookupCache.set(cacheKey, { valid: false, expiresAt: now + 10_000 });
-      return false;
-    }
-    const validSince = Number(userRecord.validSince || 0);
-    if (Number.isFinite(validSince) && validSince > 0 && iat < validSince) {
-      activeAdminLookupCache.set(cacheKey, { valid: false, expiresAt: now + 10_000 });
-      return false;
-    }
-    activeAdminLookupCache.set(cacheKey, { valid: true, expiresAt: now + 20_000 });
-    return true;
-  } catch {
-    // Transient network error reaching Identity Toolkit should not lock out a verified token
-    return true;
-  }
-}
-
-// Initialize Firebase Admin SDK with projectId ONLY for verifyIdToken(token).
-// Verifying ID tokens requires NO IAM roles and NO service account JSON keys.
-const adminApp =
-  firebaseProjectId && !firebaseProjectId.includes('remixed-')
-    ? getApps().length > 0
-      ? getApp()
-      : initializeApp({ projectId: firebaseProjectId })
-    : null;
 
 function getCloudinaryConfig() {
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim() || '';
@@ -193,135 +86,18 @@ const rateLimitMiddleware = makeRateLimitMiddleware(mediaRateLimiter);
 const verifyRateLimitMiddleware = makeRateLimitMiddleware(adminVerifyRateLimiter);
 
 /**
- * Verifies:
- * 1. ADMIN_UID is configured on the server (fails closed with 503 otherwise).
- * 2. Authorization: Bearer <Firebase ID token> is present and cryptographically valid.
- * 3. Token uid strictly matches ADMIN_UID (constant-time comparison).
+ * Fails closed until replacement administrator authentication is implemented with MongoDB.
  */
 async function requireAdminAuth(
-  req: AuthenticatedAdminRequest,
+  _req: AuthenticatedAdminRequest,
   res: Response,
-  next: NextFunction
+  _next: NextFunction
 ): Promise<void> {
   res.setHeader('Cache-Control', 'no-store');
-
-  const expectedAdminUid = process.env.ADMIN_UID?.trim();
-  if (!expectedAdminUid) {
-    res.status(503).json({
-      code: 'admin_not_configured',
-      error: 'Administrator authorization is not configured on the server.',
-    });
-    return;
-  }
-
-  if (!adminApp) {
-    res.status(503).json({
-      code: 'firebase_not_configured',
-      error: 'Firebase project configuration is unavailable on the server.',
-    });
-    return;
-  }
-
-  const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    res.status(401).json({
-      code: 'auth_required',
-      error: 'Authentication required.',
-    });
-    return;
-  }
-
-  const idToken = authHeader.slice('Bearer '.length).trim();
-  if (!idToken || idToken.length > 8192) {
-    res.status(401).json({
-      code: 'invalid_token',
-      error: 'Your session has expired. Please sign in again.',
-    });
-    return;
-  }
-
-  try {
-    const decoded = await getAuth(adminApp).verifyIdToken(idToken);
-    if (!isAuthorizedAdminUid(decoded.uid, expectedAdminUid)) {
-      res.status(403).json({
-        code: 'admin_access_denied',
-        error: 'Administrator access denied.',
-      });
-      return;
-    }
-
-    const accountActive = await verifyAdminAccountActive(
-      idToken,
-      decoded.uid,
-      typeof decoded.iat === 'number' ? decoded.iat : 0
-    );
-    if (!accountActive) {
-      res.status(401).json({
-        code: 'session_expired',
-        error: 'Your administrator session was revoked or disabled. Please sign in again.',
-      });
-      return;
-    }
-
-    req.adminUid = decoded.uid;
-    req.adminEmail = typeof decoded.email === 'string' ? decoded.email : null;
-    req.adminIdToken = idToken;
-    next();
-  } catch {
-    res.status(401).json({
-      code: 'session_expired',
-      error: 'Your session has expired. Please sign in again.',
-    });
-  }
-}
-
-/**
- * Checks whether a Cloudinary publicId is still referenced in Firestore
- * using the admin caller's verified Firebase ID token via Firestore REST API.
- * Fails closed (returns true) if reference check cannot complete safely.
- */
-async function isPublicIdReferencedInFirestore(
-  publicId: string,
-  adminIdToken: string
-): Promise<{ referenced: boolean; checkFailed: boolean }> {
-  if (!firebaseProjectId) {
-    return { referenced: true, checkFailed: true };
-  }
-
-  const dbPath = encodeURIComponent(firestoreDatabaseId || '(default)');
-  const baseUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
-    firebaseProjectId
-  )}/databases/${dbPath}/documents`;
-
-  const targets = [
-    `${baseUrl}/settings/website`,
-    `${baseUrl}/posts?pageSize=200`,
-    `${baseUrl}/members?pageSize=100`,
-    `${baseUrl}/albums?pageSize=100`,
-  ];
-
-  try {
-    for (const url of targets) {
-      const response = await fetch(url, {
-        headers: {
-          Authorization: `Bearer ${adminIdToken}`,
-        },
-      });
-      if (response.status === 404) {
-        continue;
-      }
-      if (!response.ok) {
-        return { referenced: true, checkFailed: true };
-      }
-      const data = await response.json();
-      if (containsPublicIdReference(data, publicId)) {
-        return { referenced: true, checkFailed: false };
-      }
-    }
-    return { referenced: false, checkFailed: false };
-  } catch {
-    return { referenced: true, checkFailed: true };
-  }
+  res.status(503).json({
+    code: 'auth_not_configured',
+    error: 'Administrator authentication is temporarily unavailable during the MongoDB migration.',
+  });
 }
 
 async function createApp() {
@@ -386,9 +162,9 @@ async function createApp() {
     res.json({
       ok: true,
       services: {
-        firebaseConfigured: Boolean(adminApp),
+        databaseConfigured: false,
         cloudinaryConfigured: cloud.configured,
-        adminConfigured: Boolean(process.env.ADMIN_UID?.trim()),
+        adminConfigured: false,
       },
     });
   });
@@ -616,38 +392,10 @@ async function createApp() {
         return;
       }
 
-      // Verify asset is no longer referenced by any Firestore document before deleting
-      const refCheck = await isPublicIdReferencedInFirestore(
-        publicId,
-        req.adminIdToken!
-      );
-      if (refCheck.checkFailed) {
-        res.status(503).json({
-          error: 'Could not verify media references safely; deletion aborted.',
-        });
-        return;
-      }
-      if (refCheck.referenced) {
-        res.status(409).json({
-          error: 'This media asset is still referenced by another document and was not deleted.',
-        });
-        return;
-      }
-
-      try {
-        const result = (await cloudinary.uploader.destroy(publicId, {
-          resource_type: resourceType,
-          type: deliveryType,
-          invalidate: true,
-        })) as { result?: string };
-
-        res.json({
-          deleted: result.result === 'ok' || result.result === 'not found',
-          result: result.result ?? 'unknown',
-        });
-      } catch {
-        res.status(502).json({ error: 'Failed to delete asset from Cloudinary.' });
-      }
+      // Reference safety check will be backed by MongoDB in the next phase; fail closed for now.
+      res.status(503).json({
+        error: 'Database reference verification is unavailable until MongoDB is configured; deletion aborted.',
+      });
     }
   );
 
@@ -768,108 +516,13 @@ async function createApp() {
   });
 
   // ---------------------------------------------------------------------------
-  // Public Firestore Metadata Helpers (for SEO, OpenGraph & Sitemap — public only)
+  // Public SEO Metadata Helpers (prepared for MongoDB integration)
   // ---------------------------------------------------------------------------
-  const firestoreRestBase = firebaseProjectId
-    ? `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
-        firebaseProjectId
-      )}/databases/${encodeURIComponent(firestoreDatabaseId || '(default)')}/documents`
-    : '';
-
-  const publicMetaCache = new Map<string, { value: unknown; expiresAt: number }>();
-
-  async function fetchPublicFirestoreDoc(docPath: string): Promise<Record<string, unknown> | null> {
-    if (!firestoreRestBase) return null;
-    const now = Date.now();
-    const cached = publicMetaCache.get(`doc:${docPath}`);
-    if (cached && cached.expiresAt > now) {
-      return cached.value as Record<string, unknown> | null;
-    }
-    try {
-      const response = await fetch(`${firestoreRestBase}/${docPath}`);
-      if (!response.ok) {
-        publicMetaCache.set(`doc:${docPath}`, { value: null, expiresAt: now + 30_000 });
-        return null;
-      }
-      const decoded = decodeFirestoreDocument(await response.json());
-      const result = decoded?.fields ?? null;
-      publicMetaCache.set(`doc:${docPath}`, { value: result, expiresAt: now + 60_000 });
-      return result;
-    } catch {
-      return null;
-    }
-  }
-
-  async function runPublicStructuredQuery(
-    collectionId: string,
-    fieldPath: string,
-    value: { stringValue?: string; booleanValue?: boolean },
-    limitCount = 100
-  ): Promise<Array<{ id: string; fields: Record<string, unknown> }>> {
-    if (!firestoreRestBase) return [];
-    const cacheKey = `q:${collectionId}:${fieldPath}:${JSON.stringify(value)}:${limitCount}`;
-    const now = Date.now();
-    const cached = publicMetaCache.get(cacheKey);
-    if (cached && cached.expiresAt > now) {
-      return cached.value as Array<{ id: string; fields: Record<string, unknown> }>;
-    }
-    try {
-      const response = await fetch(`${firestoreRestBase}:runQuery`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          structuredQuery: {
-            from: [{ collectionId }],
-            where: {
-              fieldFilter: {
-                field: { fieldPath },
-                op: 'EQUAL',
-                value,
-              },
-            },
-            limit: limitCount,
-          },
-        }),
-      });
-      if (!response.ok) return [];
-      const rows = (await response.json()) as Array<{ document?: unknown }>;
-      const docs = rows
-        .map((r) => decodeFirestoreDocument(r.document))
-        .filter((d): d is { id: string; fields: Record<string, unknown> } => Boolean(d));
-      publicMetaCache.set(cacheKey, { value: docs, expiresAt: now + 300_000 });
-      return docs;
-    } catch {
-      return [];
-    }
-  }
-
   const seoFetcher: SeoDataFetcher = {
-    getSettings: () => fetchPublicFirestoreDoc('settings/website'),
-    getPublishedPost: async (postId: string) => {
-      const doc = await fetchPublicFirestoreDoc(`posts/${encodeURIComponent(postId)}`);
-      return doc && doc.status === 'published' ? doc : null;
-    },
-    getPublishedAlbum: async (slugOrId: string) => {
-      const direct = await fetchPublicFirestoreDoc(`albums/${encodeURIComponent(slugOrId)}`);
-      if (direct && direct.status === 'published') return direct;
-      const published = await runPublicStructuredQuery('albums', 'status', {
-        stringValue: 'published',
-      });
-      return (
-        published.find((a) => a.fields.slug === slugOrId || a.id === slugOrId)?.fields ??
-        null
-      );
-    },
-    getActiveMember: async (slugOrId: string) => {
-      const direct = await fetchPublicFirestoreDoc(`members/${encodeURIComponent(slugOrId)}`);
-      if (direct && direct.isActive === true) return direct;
-      const active = await runPublicStructuredQuery('members', 'isActive', {
-        booleanValue: true,
-      });
-      return (
-        active.find((m) => m.fields.slug === slugOrId || m.id === slugOrId)?.fields ?? null
-      );
-    },
+    getSettings: async () => null,
+    getPublishedPost: async () => null,
+    getPublishedAlbum: async () => null,
+    getActiveMember: async () => null,
   };
 
   function getRequestOrigin(req: Request): string {
@@ -905,45 +558,6 @@ async function createApp() {
       { path: '/memories', changefreq: 'weekly', priority: '0.7' },
       { path: '/about', changefreq: 'monthly', priority: '0.7' },
     ];
-
-    const [publishedPosts, activeMembers, publishedAlbums] = await Promise.all([
-      runPublicStructuredQuery('posts', 'status', { stringValue: 'published' }, 200),
-      runPublicStructuredQuery('members', 'isActive', { booleanValue: true }, 50),
-      runPublicStructuredQuery('albums', 'status', { stringValue: 'published' }, 50),
-    ]);
-
-    for (const post of publishedPosts) {
-      entries.push({
-        path: `/feed/${encodeURIComponent(post.id)}`,
-        lastmod: typeof post.fields.updatedAt === 'string' ? post.fields.updatedAt : null,
-        changefreq: 'monthly',
-        priority: '0.7',
-      });
-    }
-    for (const member of activeMembers) {
-      const slug =
-        typeof member.fields.slug === 'string' && member.fields.slug
-          ? member.fields.slug
-          : member.id;
-      entries.push({
-        path: `/members/${encodeURIComponent(slug)}`,
-        lastmod: typeof member.fields.updatedAt === 'string' ? member.fields.updatedAt : null,
-        changefreq: 'monthly',
-        priority: '0.6',
-      });
-    }
-    for (const album of publishedAlbums) {
-      const slug =
-        typeof album.fields.slug === 'string' && album.fields.slug
-          ? album.fields.slug
-          : album.id;
-      entries.push({
-        path: `/albums/${encodeURIComponent(slug)}`,
-        lastmod: typeof album.fields.updatedAt === 'string' ? album.fields.updatedAt : null,
-        changefreq: 'monthly',
-        priority: '0.7',
-      });
-    }
 
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
     res.setHeader('Cache-Control', 'public, max-age=300');

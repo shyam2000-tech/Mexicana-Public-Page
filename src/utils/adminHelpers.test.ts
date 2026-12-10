@@ -17,7 +17,7 @@ import {
   validatePostBeforeSubmit,
 } from './adminHelpers';
 
-test('generateSlug and generateDocId produce Firestore-rules-compliant identifiers', () => {
+test('generateSlug and generateDocId produce URL-safe identifiers', () => {
   assert.equal(generateSlug('Goa Road Trip 2026!'), 'goa-road-trip-2026');
   assert.equal(generateSlug('  Café & Night Drives  '), 'cafe-night-drives');
   assert.match(generateSlug('!!!', 'member'), /^member-[a-z0-9]+$/);

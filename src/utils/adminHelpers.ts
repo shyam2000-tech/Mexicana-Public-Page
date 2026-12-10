@@ -10,7 +10,7 @@ export const ALBUM_CATEGORIES: readonly AlbumCategory[] = [
 ];
 
 /**
- * Generates a URL-safe lowercase slug compatible with firestore.rules `isValidSlug`.
+ * Generates a URL-safe lowercase slug.
  */
 export function generateSlug(input: string, fallbackPrefix = 'item'): string {
   const cleaned = input
@@ -30,7 +30,7 @@ export function generateSlug(input: string, fallbackPrefix = 'item'): string {
 }
 
 /**
- * Generates a compact Firestore-safe document ID matching `^[a-zA-Z0-9_-]+$`.
+ * Generates a compact document ID matching `^[a-zA-Z0-9_-]+$`.
  */
 export function generateDocId(prefix: string): string {
   const cleanPrefix = prefix.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 20) || 'doc';

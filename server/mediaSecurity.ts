@@ -172,8 +172,8 @@ export function validateSignUploadRequest(
 }
 
 /**
- * Recursively scans a Firestore REST document JSON payload to detect whether a
- * given Cloudinary publicId is referenced anywhere in the document.
+ * Recursively scans a JSON payload to detect whether a given Cloudinary publicId
+ * is referenced anywhere in the document.
  */
 export function containsPublicIdReference(node: unknown, targetPublicId: string): boolean {
   if (!node || typeof node !== 'object') return false;
@@ -181,7 +181,7 @@ export function containsPublicIdReference(node: unknown, targetPublicId: string)
     return node.some((item) => containsPublicIdReference(item, targetPublicId));
   }
   const obj = node as Record<string, unknown>;
-  if (obj.stringValue === targetPublicId) {
+  if (obj.publicId === targetPublicId || obj.stringValue === targetPublicId) {
     return true;
   }
   for (const val of Object.values(obj)) {

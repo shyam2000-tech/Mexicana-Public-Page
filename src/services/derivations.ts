@@ -145,7 +145,7 @@ export function deriveMemberMemoriesFromPosts(
 }
 
 /**
- * Pure derivation: computes archive statistics from live Firestore collections.
+ * Pure derivation: computes archive statistics from live collections.
  */
 export function deriveArchiveStats(params: {
   memberCount: number;

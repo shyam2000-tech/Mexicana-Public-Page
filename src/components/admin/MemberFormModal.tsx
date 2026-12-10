@@ -224,7 +224,7 @@ export function MemberFormModal({
         });
       }
 
-      // Clean up replaced previous avatar only after Firestore write succeeds
+      // Clean up replaced previous avatar only after database write succeeds
       const previousAvatar = originalAvatarRef.current;
       if (
         previousAvatar?.publicId &&

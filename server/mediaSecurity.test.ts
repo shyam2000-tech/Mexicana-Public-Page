@@ -99,36 +99,26 @@ test('validateSignUploadRequest enforces folder allowlist, resource match, forma
   assert.equal(badFormat.ok, false);
 });
 
-test('containsPublicIdReference detects nested Firestore REST document references', () => {
-  const firestoreRestResponse = {
+test('containsPublicIdReference detects nested document media references', () => {
+  const sampleDocumentResponse = {
     documents: [
       {
-        name: 'projects/p/databases/d/documents/posts/post-1',
-        fields: {
-          media: {
-            arrayValue: {
-              values: [
-                {
-                  mapValue: {
-                    fields: {
-                      publicId: { stringValue: 'mexicana/posts/images/mx_abc' },
-                    },
-                  },
-                },
-              ],
-            },
+        id: 'post-1',
+        media: [
+          {
+            publicId: 'mexicana/posts/images/mx_abc',
           },
-        },
+        ],
       },
     ],
   };
 
   assert.equal(
-    containsPublicIdReference(firestoreRestResponse, 'mexicana/posts/images/mx_abc'),
+    containsPublicIdReference(sampleDocumentResponse, 'mexicana/posts/images/mx_abc'),
     true
   );
   assert.equal(
-    containsPublicIdReference(firestoreRestResponse, 'mexicana/posts/images/mx_unused'),
+    containsPublicIdReference(sampleDocumentResponse, 'mexicana/posts/images/mx_unused'),
     false
   );
 });

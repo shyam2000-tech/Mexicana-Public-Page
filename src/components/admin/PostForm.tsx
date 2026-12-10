@@ -83,7 +83,7 @@ export function PostForm({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [activeAction, setActiveAction] = useState<'draft' | 'publish' | 'save' | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
-  const [firestoreSaveFailed, setFirestoreSaveFailed] = useState<PublicationStatus | null>(null);
+  const [dbSaveFailed, setDbSaveFailed] = useState<PublicationStatus | null>(null);
   const [leaveDialogOpen, setLeaveDialogOpen] = useState(false);
   const [previewTarget, setPreviewTarget] = useState<AdminPreviewTarget | null>(null);
 
@@ -138,7 +138,7 @@ export function PostForm({
     setMediaItems((prev) => [...prev, ...newItems]);
     setIsDirty(true);
     setFormError(null);
-    setFirestoreSaveFailed(null);
+    setDbSaveFailed(null);
   }, []);
 
   const handleRemoveItem = useCallback((localId: string) => {
@@ -347,7 +347,7 @@ export function PostForm({
         finalMedia = await ensureMediaPublishedForPost(finalMedia);
       }
 
-      // Step 4: Save to Cloud Firestore
+      // Step 4: Save to database
       try {
         if (mode === 'create') {
           await createPostAdmin({
@@ -381,15 +381,15 @@ export function PostForm({
         const dbMessage =
           dbErr instanceof Error
             ? dbErr.message
-            : 'Failed to save post to Cloud Firestore.';
-        setFirestoreSaveFailed(targetStatus);
+            : 'Failed to save post to the database.';
+        setDbSaveFailed(targetStatus);
         setFormError(
           `Media is uploaded, but saving the post failed: ${dbMessage} Click "Retry Save" — uploaded media will be preserved without re-uploading.`
         );
         return;
       }
 
-      // Step 5: Firestore succeeded — clean up any removed existing media safely
+      // Step 5: Database save succeeded — clean up any removed existing media safely
       if (removedExistingMedia.length > 0) {
         const failedCleanups: string[] = [];
         for (const removed of removedExistingMedia) {
@@ -420,7 +420,7 @@ export function PostForm({
       }
 
       sessionUploadedRef.current.clear();
-      setFirestoreSaveFailed(null);
+      setDbSaveFailed(null);
       setIsDirty(false);
       syncPublicWebsiteCache(['posts', 'albums']);
 
@@ -537,17 +537,17 @@ export function PostForm({
     <div className="space-y-6">
       <FormError message={formError} />
 
-      {firestoreSaveFailed ? (
+      {dbSaveFailed ? (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-[#E64C36]/40 bg-[#181818] px-4 py-3 text-xs">
           <span className="text-[#F5F3EC]">
-            Your media uploads succeeded. Retry saving the post to Firestore without re-uploading.
+            Your media uploads succeeded. Retry saving the post without re-uploading.
           </span>
           <Button
             type="button"
             variant="primary"
             size="sm"
             disabled={isSubmitting}
-            onClick={() => void handleSubmit(firestoreSaveFailed, 'save')}
+            onClick={() => void handleSubmit(dbSaveFailed, 'save')}
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Retry Save</span>

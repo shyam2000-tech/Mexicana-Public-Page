@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { classifyDataError } from '../../lib/firestoreErrors';
+import { classifyDataError } from '../../lib/dataErrors';
 import {
   enrichAlbumsWithPosts,
   fetchFeaturedAlbums,

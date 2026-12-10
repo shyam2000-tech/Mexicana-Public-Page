@@ -8,7 +8,7 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { PostCardSkeleton } from '../components/ui/Skeletons';
 import { YearSelector } from '../components/ui/YearSelector';
 import { useSiteSettings } from '../context/SiteSettingsContext';
-import { classifyDataError } from '../lib/firestoreErrors';
+import { classifyDataError } from '../lib/dataErrors';
 import { fetchPublishedAlbums } from '../services/albumsService';
 import { deriveTimelineFromPosts } from '../services/derivations';
 import { fetchMemoriesPosts } from '../services/postsService';

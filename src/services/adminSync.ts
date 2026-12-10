@@ -4,7 +4,7 @@ export type CacheScope = 'posts' | 'members' | 'albums' | 'settings' | 'all';
 
 /**
  * Invalidates relevant in-memory public query caches after an administrator mutation
- * so navigating back to the public website immediately fetches fresh Firestore data.
+ * so navigating back to the public website immediately fetches fresh data.
  */
 export function syncPublicWebsiteCache(scopes: CacheScope | CacheScope[]): void {
   const list = Array.isArray(scopes) ? scopes : [scopes];

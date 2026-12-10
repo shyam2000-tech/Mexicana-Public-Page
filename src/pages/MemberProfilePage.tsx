@@ -13,7 +13,7 @@ import { PageContainer } from '../components/ui/PageContainer';
 import { SectionHeading } from '../components/ui/SectionHeading';
 import { MediaSkeleton, PostCardSkeleton } from '../components/ui/Skeletons';
 import { useSiteSettings } from '../context/SiteSettingsContext';
-import { classifyDataError } from '../lib/firestoreErrors';
+import { classifyDataError } from '../lib/dataErrors';
 import {
   enrichAlbumsWithPosts,
   fetchPublishedAlbums,
