@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Share2 } from 'lucide-react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from '@/src/lib/router';
 import { useShare } from '../../hooks/useShare';
 import { ShareBottomSheet } from './ShareBottomSheet';
 import { ShareMenu } from './ShareMenu';

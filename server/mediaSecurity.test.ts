@@ -46,6 +46,34 @@ test('validateSignUploadRequest enforces folder allowlist, resource match, forma
   assert.ok(validImage.publicId?.startsWith(`${APPROVED_CLOUDINARY_FOLDERS.post_image}/mx_`));
   assert.equal(isMexicanaPublicId(validImage.publicId), true);
 
+  const validLogo = validateSignUploadRequest(
+    {
+      folderCategory: 'website_logo',
+      resourceType: 'image',
+      deliveryType: 'upload',
+      fileSizeBytes: 50000,
+      mimeType: 'image/png',
+      format: 'png',
+    },
+    limits
+  );
+  assert.equal(validLogo.ok, true);
+  assert.equal(validLogo.folder, 'mexicana/website/logo');
+
+  const validHero = validateSignUploadRequest(
+    {
+      folderCategory: 'website_hero',
+      resourceType: 'image',
+      deliveryType: 'upload',
+      fileSizeBytes: 150000,
+      mimeType: 'image/jpeg',
+      format: 'jpg',
+    },
+    limits
+  );
+  assert.equal(validHero.ok, true);
+  assert.equal(validHero.folder, 'mexicana/website/hero');
+
   // Reject arbitrary folder category
   const badFolder = validateSignUploadRequest(
     {

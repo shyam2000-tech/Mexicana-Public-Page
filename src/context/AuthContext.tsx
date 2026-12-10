@@ -1,7 +1,10 @@
+'use client';
+
 import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -39,10 +42,54 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AdminUser | null>(null);
-  const [isInitializing] = useState<boolean>(false);
+  const [isInitializing, setIsInitializing] = useState<boolean>(true);
   const [isAuthorizedAdmin, setIsAuthorizedAdmin] = useState<boolean>(false);
   const [isLoggingIn, setIsLoggingIn] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
+
+  const verifyAdminSession = useCallback(async (): Promise<boolean> => {
+    try {
+      const response = await fetch('/api/auth/me', {
+        method: 'GET',
+        credentials: 'include',
+        cache: 'no-store',
+      });
+
+      const data = (await response.json().catch(() => ({}))) as {
+        authenticated?: boolean;
+        code?: string;
+        user?: AdminUser;
+      };
+
+      if (response.ok && data.authenticated && data.user) {
+        setUser(data.user);
+        setIsAuthorizedAdmin(true);
+        setAuthError(null);
+        return true;
+      }
+
+      setUser(null);
+      setIsAuthorizedAdmin(false);
+      if (data.code === 'session_expired') {
+        setAuthError(mapAdminAuthError({ code: 'session_expired' }));
+      }
+      return false;
+    } catch {
+      setUser(null);
+      setIsAuthorizedAdmin(false);
+      return false;
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void verifyAdminSession().finally(() => {
+      if (active) setIsInitializing(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [verifyAdminSession]);
 
   const clearAuthError = useCallback(() => {
     setAuthError(null);
@@ -57,8 +104,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       setIsLoggingIn(true);
+      setAuthError(null);
+
       try {
-        const msg = mapAdminAuthError({ code: 'auth_not_configured' });
+        const response = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          cache: 'no-store',
+          body: JSON.stringify({
+            email: validated.email,
+            password: validated.password,
+          }),
+        });
+
+        const data = (await response.json().catch(() => ({}))) as {
+          ok?: boolean;
+          code?: string;
+          error?: string;
+          user?: AdminUser;
+        };
+
+        if (response.ok && data.ok && data.user) {
+          setUser(data.user);
+          setIsAuthorizedAdmin(true);
+          setAuthError(null);
+          return { ok: true };
+        }
+
+        const msg =
+          data.error ||
+          mapAdminAuthError({ code: data.code || 'invalid_credentials' });
+        setUser(null);
+        setIsAuthorizedAdmin(false);
+        setAuthError(msg);
+        return { ok: false, error: msg };
+      } catch {
+        const msg = mapAdminAuthError({ code: 'network_error' });
         setUser(null);
         setIsAuthorizedAdmin(false);
         setAuthError(msg);
@@ -71,20 +153,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const logoutAdmin = useCallback(async () => {
-    setUser(null);
-    setIsAuthorizedAdmin(false);
-    setAuthError(null);
-    clearQueryCache();
-  }, []);
-
-  const verifyAdminSession = useCallback(async (): Promise<boolean> => {
-    setUser(null);
-    setIsAuthorizedAdmin(false);
-    return false;
+    try {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+        cache: 'no-store',
+      });
+    } finally {
+      setUser(null);
+      setIsAuthorizedAdmin(false);
+      setAuthError(null);
+      clearQueryCache();
+    }
   }, []);
 
   const getAdminIdToken = useCallback(async (): Promise<string> => {
-    throw new Error('Administrator authentication is temporarily unavailable.');
+    // Session authentication now uses HTTP-only cookies automatically sent by the browser.
+    return '';
   }, []);
 
   const value = useMemo<AuthContextValue>(

@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '@/src/lib/router';
 
 type ButtonVariant = 'primary' | 'secondary' | 'ghost';
 type ButtonSize = 'sm' | 'md';
@@ -37,6 +37,10 @@ const SIZE_CLASSES: Record<ButtonSize, string> = {
   md: 'min-h-[44px] px-5 py-2.5 text-sm font-medium gap-2',
 };
 
+function isLinkButtonProps(props: ButtonProps): props is LinkButtonProps {
+  return typeof (props as LinkButtonProps).to === 'string';
+}
+
 export function Button(props: ButtonProps) {
   const { variant = 'primary', size = 'md', children, className = '' } = props;
 
@@ -47,15 +51,20 @@ export function Button(props: ButtonProps) {
     className,
   ].join(' ');
 
-  if ('to' in props && props.to !== undefined) {
+  if (isLinkButtonProps(props)) {
+    const linkClick = props.onClick;
     return (
-      <Link to={props.to} onClick={props.onClick} className={classes}>
+      <Link
+        to={props.to}
+        onClick={linkClick ? () => linkClick() : undefined}
+        className={classes}
+      >
         {children}
       </Link>
     );
   }
 
-  const { variant: _v, size: _s, className: _c, children: _ch, ...rest } = props;
+  const { variant: _v, size: _s, className: _c, children: _ch, to: _to, ...rest } = props;
   return (
     <button type={rest.type ?? 'button'} className={classes} {...rest}>
       {children}

@@ -7,6 +7,8 @@ export type MediaFilter = 'all' | 'image' | 'video';
 export type CloudinaryFolderCategory =
   | 'post_image'
   | 'post_video'
+  | 'website_logo'
+  | 'website_hero'
   | 'member'
   | 'album'
   | 'branding';

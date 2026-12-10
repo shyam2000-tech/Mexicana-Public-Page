@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Eye, Loader2, RefreshCw, Save, Send, Star } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/src/lib/router';
 import { useToast } from '../../context/ToastContext';
 import { syncPublicWebsiteCache } from '../../services/adminSync';
 import {

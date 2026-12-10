@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation } from '@/src/lib/router';
 import { useSiteSettings } from '../../context/SiteSettingsContext';
 import { resolveMediaUrl } from '../../utils/media';
 

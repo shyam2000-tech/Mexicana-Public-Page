@@ -1,5 +1,5 @@
 import { ArrowUpRight } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link } from '@/src/lib/router';
 
 interface SectionHeadingProps {
   title: string;

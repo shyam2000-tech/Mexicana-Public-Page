@@ -1,5 +1,5 @@
 import { FolderOpen } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link } from '@/src/lib/router';
 import { useSiteSettings } from '../../context/SiteSettingsContext';
 import type { Album, Member, Post } from '../../types';
 import { formatMemoryDate } from '../../utils/media';

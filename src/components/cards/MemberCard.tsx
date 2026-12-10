@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from '@/src/lib/router';
 import type { Member } from '../../types';
 import { getInitials } from '../../utils/media';
 import { MediaContainer } from '../ui/MediaContainer';

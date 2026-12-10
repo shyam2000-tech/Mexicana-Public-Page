@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { useLocation, useNavigationType } from 'react-router-dom';
+import { useLocation, useNavigationType } from '@/src/lib/router';
 import { useVideoPlaybackManager } from '../../context/VideoPlaybackContext';
 import { useMediaViewer } from '../../hooks/useMediaViewer';
 import { DesktopNav } from './DesktopNav';

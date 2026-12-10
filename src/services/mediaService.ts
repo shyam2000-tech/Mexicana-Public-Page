@@ -97,31 +97,19 @@ export interface SignedUploadResponse {
   uploadPreset?: string;
 }
 
-async function getAdminIdToken(_forceRefresh = false): Promise<string> {
-  throw new Error('Administrator authentication is temporarily unavailable during the MongoDB migration.');
-}
-
 async function fetchAuthorizedMediaApi(
   endpoint: string,
   payload: Record<string, unknown>
 ): Promise<Response> {
-  const send = async (forceRefresh: boolean) => {
-    const idToken = await getAdminIdToken(forceRefresh);
-    return fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${idToken}`,
-      },
-      body: JSON.stringify(payload),
-    });
-  };
-
-  let response = await send(false);
-  if (response.status === 401) {
-    response = await send(true);
-  }
-  return response;
+  return fetch(endpoint, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    credentials: 'include',
+    cache: 'no-store',
+    body: JSON.stringify(payload),
+  });
 }
 
 /**

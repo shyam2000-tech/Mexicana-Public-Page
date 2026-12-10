@@ -3,6 +3,8 @@ import crypto from 'node:crypto';
 export type CloudinaryFolderCategory =
   | 'post_image'
   | 'post_video'
+  | 'website_logo'
+  | 'website_hero'
   | 'member'
   | 'album'
   | 'branding';
@@ -13,6 +15,8 @@ export type MediaDeliveryType = 'upload' | 'authenticated';
 export const APPROVED_CLOUDINARY_FOLDERS: Record<CloudinaryFolderCategory, string> = {
   post_image: 'mexicana/posts/images',
   post_video: 'mexicana/posts/videos',
+  website_logo: 'mexicana/website/logo',
+  website_hero: 'mexicana/website/hero',
   member: 'mexicana/members',
   album: 'mexicana/albums',
   branding: 'mexicana/branding',

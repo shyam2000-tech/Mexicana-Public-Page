@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from '@/src/lib/router';
 import type { Album } from '../../types';
 import { formatDateRange } from '../../utils/media';
 import { MediaContainer } from '../ui/MediaContainer';

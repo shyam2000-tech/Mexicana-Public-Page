@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { AlertCircle, CheckCircle2, CircleDashed, Film, Image as ImageIcon } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link } from '@/src/lib/router';
 import { getSignedDraftMediaPreview } from '../../services/mediaService';
 import type { MediaItem } from '../../types';
 import { getMediaPreviewUrl } from '../../utils/media';

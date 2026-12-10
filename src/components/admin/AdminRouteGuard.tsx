@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Loader2 } from 'lucide-react';
-import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { Navigate, useLocation } from '@/src/lib/router';
 import { useAdminAuth } from '../../context/AuthContext';
 import { sanitizeAdminRedirectPath } from '../../utils/adminAuth';
 
@@ -40,14 +40,12 @@ export function AdminRouteGuard({ children }: AdminRouteGuardProps) {
 
   if (!user || !isAuthorizedAdmin) {
     const safeDestination = sanitizeAdminRedirectPath(location.pathname);
-    return (
-      <Navigate
-        to="/admin/login"
-        replace
-        state={{ from: safeDestination }}
-      />
-    );
+    const loginUrl =
+      safeDestination && safeDestination !== '/admin'
+        ? `/admin/login?from=${encodeURIComponent(safeDestination)}`
+        : '/admin/login';
+    return <Navigate to={loginUrl} replace />;
   }
 
-  return children ? <>{children}</> : <Outlet />;
+  return <>{children}</>;
 }

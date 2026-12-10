@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { ExternalLink, LogOut, X } from 'lucide-react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink } from '@/src/lib/router';
 import { ADMIN_NAV_ITEMS } from './AdminSidebar';
 
 interface AdminMobileDrawerProps {

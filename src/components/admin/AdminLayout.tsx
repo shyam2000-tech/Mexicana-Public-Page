@@ -5,8 +5,9 @@ import {
   useEffect,
   useMemo,
   useState,
+  type ReactNode,
 } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from '@/src/lib/router';
 import { useAdminAuth } from '../../context/AuthContext';
 import { useSiteSettings } from '../../context/SiteSettingsContext';
 import { usePageSeo } from '../../utils/seo';
@@ -47,7 +48,7 @@ export function useAdminPageMeta(title: string, breadcrumbs?: AdminBreadcrumb[])
   }, [title, breadcrumbKey, setHeader]);
 }
 
-export function AdminLayout() {
+export function AdminLayout({ children }: { children?: ReactNode }) {
   const { user, logoutAdmin } = useAdminAuth();
   const { settings } = useSiteSettings();
   const navigate = useNavigate();
@@ -117,7 +118,7 @@ export function AdminLayout() {
 
           <main className="flex-1 overflow-x-clip px-4 py-6 [padding-bottom:max(2.5rem,env(safe-area-inset-bottom))] sm:px-6 lg:px-8">
             <div className="mx-auto w-full max-w-[1160px]">
-              <Outlet />
+              {children}
             </div>
           </main>
         </div>

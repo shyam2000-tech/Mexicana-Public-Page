@@ -18,7 +18,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link } from '@/src/lib/router';
 import { useMediaViewer } from '../../hooks/useMediaViewer';
 import { useKeyboardNavigation } from '../../hooks/useKeyboardNavigation';
 import { useScrollLock } from '../../hooks/useScrollLock';

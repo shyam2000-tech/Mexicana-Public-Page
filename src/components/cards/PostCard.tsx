@@ -1,5 +1,5 @@
 import { Expand, Layers, Play } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link } from '@/src/lib/router';
 import { useMediaViewer } from '../../hooks/useMediaViewer';
 import type { Post } from '../../types';
 import {
