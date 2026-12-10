@@ -26,7 +26,7 @@ const FEED_FILTERS: FilterOption[] = [
   { value: 'video', label: 'Videos' },
 ];
 
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 10;
 
 export default function FeedPage() {
   const { settings } = useSiteSettings();

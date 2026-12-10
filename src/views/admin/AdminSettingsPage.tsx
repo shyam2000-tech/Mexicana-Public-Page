@@ -32,7 +32,7 @@ import { formatAdminDataError } from '../../lib/dataErrors';
 import { syncPublicWebsiteCache } from '../../services/adminSync';
 import { deleteCloudinaryMedia } from '../../services/mediaService';
 import {
-  fetchWebsiteSettings,
+  fetchAdminWebsiteSettings,
   updateWebsiteSettingsAdmin,
 } from '../../services/settingsService';
 import type { MediaItem, SiteSettings, SocialLink } from '../../types';
@@ -120,7 +120,7 @@ export default function AdminSettingsPage() {
     setLoading(true);
     setError(null);
     syncPublicWebsiteCache('settings');
-    fetchWebsiteSettings()
+    fetchAdminWebsiteSettings()
       .then((data) => {
         if (active) populateForm(data);
       })
@@ -429,8 +429,8 @@ export default function AdminSettingsPage() {
 
           <SingleImageUploader
             label="Website Logo (optional)"
-            helperText="Optional mark stored in Cloudinary branding folder. Text wordmark remains active if omitted."
-            folderCategory="branding"
+            helperText="Optional mark stored in Cloudinary website/logo folder. Text wordmark remains active if omitted."
+            folderCategory="website_logo"
             aspectClass="aspect-square"
             value={logo}
             disabled={saving}
@@ -466,7 +466,7 @@ export default function AdminSettingsPage() {
           <SingleImageUploader
             label="Hero Photograph"
             helperText="Wide editorial landscape group photograph (16:9 recommended)."
-            folderCategory="branding"
+            folderCategory="website_hero"
             aspectClass="aspect-[16/9]"
             value={heroPhoto}
             disabled={saving}

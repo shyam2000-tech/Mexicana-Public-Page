@@ -1,5 +1,6 @@
 'use client';
 
+import { usePathname } from 'next/navigation';
 import {
   createContext,
   useCallback,
@@ -41,8 +42,10 @@ export interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const pathname = usePathname() || '/';
+  const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/');
   const [user, setUser] = useState<AdminUser | null>(null);
-  const [isInitializing, setIsInitializing] = useState<boolean>(true);
+  const [isInitializing, setIsInitializing] = useState<boolean>(isAdminRoute);
   const [isAuthorizedAdmin, setIsAuthorizedAdmin] = useState<boolean>(false);
   const [isLoggingIn, setIsLoggingIn] = useState<boolean>(false);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -82,14 +85,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (!isAdminRoute) {
+      setIsInitializing(false);
+      return;
+    }
     let active = true;
+    setIsInitializing(true);
     void verifyAdminSession().finally(() => {
       if (active) setIsInitializing(false);
     });
     return () => {
       active = false;
     };
-  }, [verifyAdminSession]);
+  }, [isAdminRoute, verifyAdminSession]);
 
   const clearAuthError = useCallback(() => {
     setAuthError(null);
