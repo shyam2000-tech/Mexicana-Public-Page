@@ -8,7 +8,7 @@ import {
   type MediaDeliveryType,
   type MediaResourceType,
 } from './mediaSecurity.ts';
-import { Post, Settings } from './models/index.ts';
+import { Album, Member, Post, Settings } from './models/index.ts';
 
 export interface CloudinaryConfigState {
   cloudName: string;
@@ -232,8 +232,10 @@ export async function isPublicIdReferencedInDatabase(
 ): Promise<{ referenced: boolean; checkFailed: boolean }> {
   try {
     await connectToDatabase();
-    const [postHit, settingsHit] = await Promise.all([
+    const [postHit, memberHit, albumHit, settingsHit] = await Promise.all([
       Post.findOne({ 'media.publicId': publicId }).select('_id').lean(),
+      Member.findOne({ 'profileImage.publicId': publicId }).select('_id').lean(),
+      Album.findOne({ 'coverImage.publicId': publicId }).select('_id').lean(),
       Settings.findOne({
         $or: [
           { 'logo.publicId': publicId },
@@ -246,7 +248,7 @@ export async function isPublicIdReferencedInDatabase(
         .lean(),
     ]);
 
-    if (postHit || settingsHit) {
+    if (postHit || memberHit || albumHit || settingsHit) {
       return { referenced: true, checkFailed: false };
     }
 

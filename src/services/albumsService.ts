@@ -1,7 +1,14 @@
 import type { Album, AlbumCategory, Post, PublicationStatus } from '../types';
+import { updatePostAdmin } from './postsService';
+import { getOrFetch, invalidateCacheByPrefix } from './queryCache';
 
-const DB_UNAVAILABLE_ERROR =
-  'Database connectivity is temporarily unavailable during the MongoDB migration.';
+async function parseApiJson<T>(response: Response, fallbackError: string): Promise<T> {
+  const data = (await response.json().catch(() => ({}))) as T & { error?: string };
+  if (!response.ok) {
+    throw new Error(data.error || fallbackError);
+  }
+  return data;
+}
 
 /**
  * Computes photoCount, videoCount, and mediaCount for albums dynamically
@@ -32,15 +39,63 @@ export function enrichAlbumsWithPosts(albums: Album[], publishedPosts: Post[]): 
 }
 
 export async function fetchPublishedAlbums(): Promise<Album[]> {
-  return [];
+  return getOrFetch(
+    'albums:published',
+    async () => {
+      const response = await fetch('/api/albums', {
+        method: 'GET',
+        cache: 'no-store',
+      });
+      const data = await parseApiJson<{ albums: Album[] }>(
+        response,
+        'Unable to load albums.'
+      );
+      return data.albums ?? [];
+    },
+    60_000
+  );
 }
 
-export async function fetchFeaturedAlbums(_limitCount = 4): Promise<Album[]> {
-  return [];
+export async function fetchFeaturedAlbums(limitCount = 4): Promise<Album[]> {
+  return getOrFetch(
+    `albums:featured:${limitCount}`,
+    async () => {
+      const response = await fetch(
+        `/api/albums?featured=true&limit=${encodeURIComponent(String(limitCount))}`,
+        { method: 'GET', cache: 'no-store' }
+      );
+      const data = await parseApiJson<{ albums: Album[] }>(
+        response,
+        'Unable to load featured albums.'
+      );
+      return data.albums ?? [];
+    },
+    60_000
+  );
 }
 
-export async function fetchAlbumByIdOrSlug(_idOrSlug: string): Promise<Album | null> {
-  return null;
+export async function fetchAlbumByIdOrSlug(idOrSlug: string): Promise<Album | null> {
+  const normalized = idOrSlug.trim();
+  if (!normalized) return null;
+
+  return getOrFetch(
+    `albums:id:${normalized}`,
+    async () => {
+      const response = await fetch(`/api/albums/${encodeURIComponent(normalized)}`, {
+        method: 'GET',
+        cache: 'no-store',
+      });
+      if (response.status === 404 || response.status === 400) {
+        return null;
+      }
+      const data = await parseApiJson<{ album: Album }>(
+        response,
+        'Unable to load album.'
+      );
+      return data.album ?? null;
+    },
+    60_000
+  );
 }
 
 export interface AlbumWriteInput {
@@ -58,35 +113,83 @@ export interface AlbumWriteInput {
   status: PublicationStatus;
 }
 
-export async function createAlbumAdmin(_input: AlbumWriteInput): Promise<void> {
-  throw new Error(DB_UNAVAILABLE_ERROR);
+export async function fetchAllAlbumsAdmin(): Promise<Album[]> {
+  const response = await fetch('/api/admin/albums', {
+    method: 'GET',
+    credentials: 'include',
+    cache: 'no-store',
+  });
+  const data = await parseApiJson<{ albums: Album[] }>(
+    response,
+    'Unable to load albums.'
+  );
+  return data.albums ?? [];
+}
+
+export async function createAlbumAdmin(input: AlbumWriteInput): Promise<void> {
+  const response = await fetch('/api/admin/albums', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    cache: 'no-store',
+    body: JSON.stringify(input),
+  });
+  await parseApiJson<{ album: Album }>(response, 'Failed to create album.');
+  invalidateCacheByPrefix('albums:');
 }
 
 export async function updateAlbumAdmin(
-  _albumId: string,
-  _updates: Partial<Omit<AlbumWriteInput, 'id'>>
+  albumId: string,
+  updates: Partial<Omit<AlbumWriteInput, 'id'>>
 ): Promise<void> {
-  throw new Error(DB_UNAVAILABLE_ERROR);
+  const response = await fetch(`/api/admin/albums/${encodeURIComponent(albumId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    credentials: 'include',
+    cache: 'no-store',
+    body: JSON.stringify(updates),
+  });
+  await parseApiJson<{ album: Album }>(response, 'Failed to update album.');
+  invalidateCacheByPrefix('albums:');
 }
 
-export async function deleteAlbumAdmin(_albumId: string): Promise<void> {
-  throw new Error(DB_UNAVAILABLE_ERROR);
-}
-
-export async function fetchAllAlbumsAdmin(): Promise<Album[]> {
-  return [];
+export async function deleteAlbumAdmin(albumId: string): Promise<void> {
+  const response = await fetch(`/api/admin/albums/${encodeURIComponent(albumId)}`, {
+    method: 'DELETE',
+    credentials: 'include',
+    cache: 'no-store',
+  });
+  await parseApiJson<{ deleted: boolean }>(response, 'Failed to delete album.');
+  invalidateCacheByPrefix('albums:');
+  invalidateCacheByPrefix('posts:');
 }
 
 export async function assignPostToAlbumAdmin(
-  _postId: string,
-  _albumId: string | null
+  postId: string,
+  albumId: string | null
 ): Promise<void> {
-  throw new Error(DB_UNAVAILABLE_ERROR);
+  await updatePostAdmin(postId, { albumId });
+  invalidateCacheByPrefix('albums:');
 }
 
 export async function deleteAlbumSafelyAdmin(
-  _album: Album,
+  album: Album,
   _associatedPostIds?: string[]
 ): Promise<{ detachedPostCount: number; cleanupWarning?: string }> {
-  throw new Error(DB_UNAVAILABLE_ERROR);
+  const response = await fetch(`/api/admin/albums/${encodeURIComponent(album.id)}`, {
+    method: 'DELETE',
+    credentials: 'include',
+    cache: 'no-store',
+  });
+  const data = await parseApiJson<{
+    deleted: boolean;
+    detachedPostCount?: number;
+    cleanupWarning?: string;
+  }>(response, 'Failed to delete album.');
+  invalidateCacheByPrefix('albums:');
+  invalidateCacheByPrefix('posts:');
+  return {
+    detachedPostCount: data.detachedPostCount ?? 0,
+    cleanupWarning: data.cleanupWarning,
+  };
 }

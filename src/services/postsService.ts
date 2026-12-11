@@ -280,7 +280,15 @@ export async function fetchAllPostsAdmin(maxCount = 200): Promise<Post[]> {
 }
 
 export async function fetchDashboardSummaryAdmin(): Promise<AdminDashboardSummary> {
-  const posts = await fetchAllPostsAdmin(200);
+  const [posts, membersRes, albumsRes] = await Promise.all([
+    fetchAllPostsAdmin(200),
+    fetch('/api/admin/members', { method: 'GET', credentials: 'include', cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : { members: [] }))
+      .catch(() => ({ members: [] })) as Promise<{ members?: unknown[] }>,
+    fetch('/api/admin/albums', { method: 'GET', credentials: 'include', cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : { albums: [] }))
+      .catch(() => ({ albums: [] })) as Promise<{ albums?: unknown[] }>,
+  ]);
   const publishedPosts = posts.filter((p) => p.status === 'published').length;
   const draftPosts = posts.length - publishedPosts;
 
@@ -288,8 +296,8 @@ export async function fetchDashboardSummaryAdmin(): Promise<AdminDashboardSummar
     totalPosts: posts.length,
     publishedPosts,
     draftPosts,
-    totalMembers: 0,
-    totalAlbums: 0,
+    totalMembers: Array.isArray(membersRes.members) ? membersRes.members.length : 0,
+    totalAlbums: Array.isArray(albumsRes.albums) ? albumsRes.albums.length : 0,
     recentPosts: posts.slice(0, 5),
   };
 }

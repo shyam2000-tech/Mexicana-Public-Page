@@ -1,12 +1,19 @@
 import { connectToDatabase } from '../db.ts';
+import { Album, type IAlbum } from './Album.ts';
+import { Member, type IMember, type IMemberSocialLink } from './Member.ts';
 import { Post, type IPost, type PostStatus } from './Post.ts';
 import { Settings, type IAboutContent, type ISettings, type ISocialLink } from './Settings.ts';
 import { mediaItemSchema, type IMediaItem, type MediaDelivery, type MediaType } from './mediaSchema.ts';
 
 export {
+  Album,
+  Member,
   Post,
   Settings,
   mediaItemSchema,
+  type IAlbum,
+  type IMember,
+  type IMemberSocialLink,
   type IPost,
   type PostStatus,
   type ISettings,
@@ -17,7 +24,7 @@ export {
   type MediaType,
 };
 
-const REQUIRED_COLLECTIONS = ['posts', 'settings'] as const;
+const REQUIRED_COLLECTIONS = ['posts', 'settings', 'members', 'albums'] as const;
 
 export interface InitCollectionsResult {
   database: string;
@@ -28,9 +35,9 @@ export interface InitCollectionsResult {
 }
 
 /**
- * Safely and idempotently initializes `posts` and `settings` collections
- * and their Mongoose indexes in `mexicana_db`.
- * If an empty `admins` collection exists from the earlier phase, removes it safely.
+ * Safely and idempotently initializes `posts`, `settings`, `members`, and `albums`
+ * collections and their Mongoose indexes in `mexicana_db`.
+ * Never drops non-empty collections, deletes documents, or inserts dummy data.
  */
 export async function initializeDatabaseCollections(): Promise<InitCollectionsResult> {
   const conn = await connectToDatabase();
@@ -67,13 +74,18 @@ export async function initializeDatabaseCollections(): Promise<InitCollectionsRe
     }
   }
 
-  await Promise.all([Post.createIndexes(), Settings.createIndexes()]);
+  await Promise.all([
+    Post.createIndexes(),
+    Settings.createIndexes(),
+    Member.createIndexes(),
+    Album.createIndexes(),
+  ]);
 
   return {
     database: db.databaseName,
     createdCollections,
     existingCollections,
-    indexedModels: ['Post', 'Settings'],
+    indexedModels: ['Post', 'Settings', 'Member', 'Album'],
     droppedEmptyAdminsCollection,
   };
 }
